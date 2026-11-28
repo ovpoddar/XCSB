@@ -11,8 +11,8 @@ while (!Directory.Exists(source))
 }
 
 const string I1 = "    ";
-const string I2 = "        ";
-const string I3 = "            ";
+const string outputPath = "OutPut";
+
 
 using (var stream = new StreamWriter("out.G.cs"))
 {
@@ -24,114 +24,127 @@ using (var stream = new StreamWriter("out.G.cs"))
     stream.WriteLine("using Xcsb.Connection.Response;");
     stream.WriteLine("using Xcsb.Connection.Response.Contract;");
 
-    var text = new StringBuilder();
     foreach (var item in Directory.GetFiles(source, "*.xml").Order(StringComparer.Ordinal))
     {
-        text.Clear();
         var reader = new ProtocolReader(item);
-        text.AppendLine($"namespace {reader.Namespace}");
-        text.AppendLine("{");
+        stream.WriteLine($"namespace {reader.Namespace}");
+        stream.WriteLine("{");
         foreach (var request in reader.Requests)
         {
-            text.AppendLine($"{I1}[StructLayout(LayoutKind.Sequential, Pack = 1, Size = {request.StructSize})]");
-            text.AppendLine($"{I1}[method: MethodImpl(MethodImplOptions.AggressiveInlining)]");
-            text.AppendLine($"{I1}internal readonly struct {request.Name}Type({request.ParameterList})");
-            text.AppendLine($"{I1}{{");
+            stream.WriteLine($"{I1}[StructLayout(LayoutKind.Sequential, Pack = 1, Size = {request.StructSize})]");
+            stream.WriteLine($"{I1}[method: MethodImpl(MethodImplOptions.AggressiveInlining)]");
+            stream.WriteLine($"{I1}internal readonly struct {request.Name}Type({request.ParameterList})");
+            stream.WriteLine($"{I1}{{");
             foreach (var m in request.Declarations)
-                text.AppendLine($"{I2}{m.Access} readonly {m.Type} {m.Name} = {m.Value};");
-            text.AppendLine($"{I1}}}");
+                stream.WriteLine($"{I1}{I1}{m.Access} readonly {m.Type} {m.Name} = {m.Value};");
+            stream.WriteLine($"{I1}}}");
         }
         foreach (var reply in reader.Replies)
         {
             if (reply.Todo != null)
             {
-                text.AppendLine($"{I1}{reply.Todo}");
+                stream.WriteLine($"{I1}{reply.Todo}");
                 continue;
             }
 
-            text.AppendLine($"{I1}[StructLayout(LayoutKind.Sequential, Pack = 1)]");
-            text.AppendLine($"{I1}public readonly struct {reply.Name} : IXReply<{reply.Name}, {reply.Name}>, IVerify");
-            text.AppendLine($"{I1}{{");
-            text.AppendLine($"{I2}private readonly byte[] _data;");
-            text.AppendLine();
-            text.AppendLine($"{I2}private {reply.Name}(byte[] data)");
-            text.AppendLine($"{I2}{{");
-            text.AppendLine($"{I3}if (data is null) throw new ArgumentNullException(nameof(data));");
-            text.AppendLine($"{I3}if (data.Length < {reply.MinSize})");
-            text.AppendLine($"{I3}    throw new ArgumentException(\"Buffer too small for {reply.Name}.\", nameof(data));");
-            text.AppendLine($"{I3}_data = data;");
-            text.AppendLine($"{I2}}}");
-            text.AppendLine();
+            stream.WriteLine($"{I1}[StructLayout(LayoutKind.Sequential, Pack = 1)]");
+            stream.WriteLine($"{I1}public readonly struct {reply.Name} : IXReply<{reply.Name}, {reply.Name}>, IVerify");
+            stream.WriteLine($"{I1}{{");
+            stream.WriteLine($"{I1}{I1}private readonly byte[] _data;");
+            stream.WriteLine();
+            stream.WriteLine($"{I1}{I1}private {reply.Name}(byte[] data)");
+            stream.WriteLine($"{I1}{I1}{{");
+            stream.WriteLine($"{I1}{I1}{I1}if (data is null) throw new ArgumentNullException(nameof(data));");
+            stream.WriteLine($"{I1}{I1}{I1}if (data.Length < {reply.MinSize})");
+            stream.WriteLine($"{I1}{I1}{I1}    throw new ArgumentException(\"Buffer too small for {reply.Name}.\", nameof(data));");
+            stream.WriteLine($"{I1}{I1}{I1}_data = data;");
+            stream.WriteLine($"{I1}{I1}}}");
+            stream.WriteLine();
 
             foreach (var line in reply.Header)
-                text.Append(I2).AppendLine(line);
+            {
+                stream.Write(I1);
+                stream.Write(I1);
+                stream.WriteLine(line);
+            }
             foreach (var line in reply.Properties)
-                text.Append(I2).AppendLine(line);
-
+            {
+                stream.Write(I1);
+                stream.Write(I1);
+                stream.WriteLine(line);
+            }
             if (reply.NeedsSumPop)
             {
-                text.AppendLine();
-                text.AppendLine($"{I2}private static int SumPop(ReadOnlySpan<uint> s)");
-                text.AppendLine($"{I2}{{");
-                text.AppendLine($"{I3}var n = 0;");
-                text.AppendLine($"{I3}foreach (var v in s) n += v.CountFlags();");
-                text.AppendLine($"{I3}return n;");
-                text.AppendLine($"{I2}}}");
+                stream.WriteLine();
+                stream.WriteLine($"{I1}{I1}private static int SumPop(ReadOnlySpan<uint> s)");
+                stream.WriteLine($"{I1}{I1}{{");
+                stream.WriteLine($"{I1}{I1}{I1}var n = 0;");
+                stream.WriteLine($"{I1}{I1}{I1}foreach (var v in s) n += v.CountFlags();");
+                stream.WriteLine($"{I1}{I1}{I1}return n;");
+                stream.WriteLine($"{I1}{I1}}}");
             }
 
-            text.AppendLine();
-            text.AppendLine($"{I2}public {reply.Name} FromBytes(byte[] response) => new {reply.Name}(response);");
-            text.AppendLine($"{I1}}}");
-            text.AppendLine();
+            stream.WriteLine();
+            stream.WriteLine($"{I1}{I1}public {reply.Name} FromBytes(byte[] response) => new {reply.Name}(response);");
+            stream.WriteLine($"{I1}}}");
+            stream.WriteLine();
         }
         foreach (var ev in reader.Events)
         {
             if (ev.Todo != null)
             {
-                text.AppendLine($"{I1}{ev.Todo}");
+                stream.WriteLine($"{I1}{ev.Todo}");
                 continue;
             }
 
-            text.AppendLine($"{I1}[StructLayout(LayoutKind.Sequential, Pack = 1)]");
-            text.AppendLine($"{I1}public readonly struct {ev.Name} : IXEvent<{ev.Name}>");
-            text.AppendLine($"{I1}{{");
-            text.AppendLine($"{I2}private readonly byte[] _data;");
-            text.AppendLine($"{I2}public const byte Number = {ev.Number};");
-            text.AppendLine();
-            text.AppendLine($"{I2}private {ev.Name}(byte[] data)");
-            text.AppendLine($"{I2}{{");
-            text.AppendLine($"{I3}if (data is null) throw new ArgumentNullException(nameof(data));");
-            text.AppendLine($"{I3}if (data.Length < {ev.MinSize})");
-            text.AppendLine($"{I3}    throw new ArgumentException(\"Buffer too small for {ev.Name}.\", nameof(data));");
-            text.AppendLine($"{I3}_data = data;");
-            text.AppendLine($"{I2}}}");
-            text.AppendLine();
+            stream.WriteLine($"{I1}[StructLayout(LayoutKind.Sequential, Pack = 1)]");
+            stream.WriteLine($"{I1}public readonly struct {ev.Name} : IXEvent<{ev.Name}>");
+            stream.WriteLine($"{I1}{{");
+            stream.WriteLine($"{I1}{I1}private readonly byte[] _data;");
+            stream.WriteLine($"{I1}{I1}public const byte Number = {ev.Number};");
+            stream.WriteLine();
+            stream.WriteLine($"{I1}{I1}private {ev.Name}(byte[] data)");
+            stream.WriteLine($"{I1}{I1}{{");
+            stream.WriteLine($"{I1}{I1}{I1}if (data is null) throw new ArgumentNullException(nameof(data));");
+            stream.WriteLine($"{I1}{I1}{I1}if (data.Length < {ev.MinSize})");
+            stream.WriteLine($"{I1}{I1}{I1}    throw new ArgumentException(\"Buffer too small for {ev.Name}.\", nameof(data));");
+            stream.WriteLine($"{I1}{I1}{I1}_data = data;");
+            stream.WriteLine($"{I1}{I1}}}");
+            stream.WriteLine();
 
             foreach (var line in ev.Header)
-                text.Append(I2).AppendLine(line);
+            {
+                stream.Write(I1);
+                stream.Write(I1);
+                stream.WriteLine(line);
+            }
             foreach (var line in ev.Properties)
-                text.Append(I2).AppendLine(line);
+            {
+                stream.Write(I1);
+                stream.Write(I1);
+                stream.WriteLine(line);
+            }
 
             if (ev.NeedsSumPop)
             {
-                text.AppendLine();
-                text.AppendLine($"{I2}private static int SumPop(ReadOnlySpan<uint> s)");
-                text.AppendLine($"{I2}{{");
-                text.AppendLine($"{I3}var n = 0;");
-                text.AppendLine($"{I3}foreach (var v in s) n += v.CountFlags();");
-                text.AppendLine($"{I3}return n;");
-                text.AppendLine($"{I2}}}");
+                stream.WriteLine();
+                stream.WriteLine($"{I1}{I1}private static int SumPop(ReadOnlySpan<uint> s)");
+                stream.WriteLine($"{I1}{I1}{{");
+                stream.WriteLine($"{I1}{I1}{I1}var n = 0;");
+                stream.WriteLine($"{I1}{I1}{I1}foreach (var v in s) n += v.CountFlags();");
+                stream.WriteLine($"{I1}{I1}{I1}return n;");
+                stream.WriteLine($"{I1}{I1}}}");
             }
 
-            text.AppendLine();
-            text.AppendLine($"{I2}public {ev.Name} FromBytes(byte[] response) => new {ev.Name}(response);");
-            text.AppendLine($"{I1}}}");
-            text.AppendLine();
+            stream.WriteLine();
+            stream.WriteLine($"{I1}{I1}public {ev.Name} FromBytes(byte[] response) => new {ev.Name}(response);");
+            stream.WriteLine($"{I1}}}");
+            stream.WriteLine();
         }
 
         var name = reader.Namespace.Split('.')[^1].ToPascalCase();
-        text.AppendLine($"{I1}public interface I{name}VoidProto");
-        text.AppendLine($"{I1}{{");
+        stream.WriteLine($"{I1}public interface I{name}VoidProto");
+        stream.WriteLine($"{I1}{{");
         foreach (var r in reader.Requests.Where(r => !r.HasReply))
         {
             List<string>? counts = null;
@@ -171,12 +184,14 @@ using (var stream = new StreamWriter("out.G.cs"))
             }
 
             var list2 = string.Join(", ", methodArgs);
-            text.Append(I2).AppendLine(todo ?? $"ResponseProto {r.Name}({list2});");
+            stream.Write(I1);
+            stream.Write(I1);
+            stream.WriteLine(todo ?? $"ResponseProto {r.Name}({list2});");
         }
-        text.AppendLine($"{I1}}}");
+        stream.WriteLine($"{I1}}}");
 
-        text.AppendLine($"{I1}public interface I{name}ResponseProto");
-        text.AppendLine($"{I1}{{");
+        stream.WriteLine($"{I1}public interface I{name}ResponseProto");
+        stream.WriteLine($"{I1}{{");
         foreach (var r in reader.Requests.Where(r => r.HasReply))
         {
             List<string>? counts = null;
@@ -216,14 +231,15 @@ using (var stream = new StreamWriter("out.G.cs"))
             }
 
             var list2 = string.Join(", ", methodArgs);
-            text.Append(I2).AppendLine(todo ?? $"ReplyLease<{r.Name}Reply> {r.Name}({list2});");
+            stream.Write(I1);
+            stream.Write(I1);
+            stream.WriteLine(todo ?? $"ReplyLease<{r.Name}Reply> {r.Name}({list2});");
         }
-        text.AppendLine($"{I1}}}");
+        stream.WriteLine($"{I1}}}");
 
-        text.AppendLine($"{I1}public interface I{name}Request : I{name}ResponseProto, I{name}VoidProto");
-        text.AppendLine($"{I1}{{{Environment.NewLine}{I1}}}");
-        text.AppendLine("}");
-        stream.Write(text);
+        stream.WriteLine($"{I1}public interface I{name}Request : I{name}ResponseProto, I{name}VoidProto");
+        stream.WriteLine($"{I1}{{{Environment.NewLine}{I1}}}");
+        stream.WriteLine("}");
     }
 }
 
@@ -298,7 +314,7 @@ sealed class UnionType : NamedType
     {
         Name = e.Attr("name");
         Members = protocol.ReadMembers(e.Elements());
-        
+
         var parts = Members.Select(m => ProtocolReader.Measure([m])).ToArray();
         Type = new(Name, parts.Select(p => p.Size).DefaultIfEmpty(0).Max(), parts.All(p => p.IsFixed), true);
     }
@@ -309,7 +325,7 @@ sealed class EnumType
     public string Name { get; }
     public EnumItem[] Items { get; }
     public Doc? Doc { get; }
-    public int Width { get; set; } 
+    public int Width { get; set; }
     public long this[string item] => Items.First(i => i.Name == item).Value;
 
     public EnumType(XElement e)
@@ -328,7 +344,7 @@ sealed class EnumType
         Items = [.. items];
     }
 }
-sealed record EnumItem(string Name, long Value, int? Bit); 
+sealed record EnumItem(string Name, long Value, int? Bit);
 
 sealed class Error(XElement e, ProtocolReader protocol)
 {
@@ -349,9 +365,9 @@ sealed record DocSee(string Type, string Name);
 
 abstract record Expr { }
 sealed record Const(long Value) : Expr;
-sealed record EnumRef(string Enum, string Item, long Value) : Expr;  
+sealed record EnumRef(string Enum, string Item, long Value) : Expr;
 sealed record FieldRef(string Name) : Expr;
-sealed record ParamRef(string Name, string Type) : Expr; 
+sealed record ParamRef(string Name, string Type) : Expr;
 sealed record Binary(string Op, Expr Left, Expr Right) : Expr;
 sealed record Unary(string Op, Expr Operand) : Expr;
 sealed record PopCount(Expr Operand) : Expr;
@@ -363,14 +379,14 @@ sealed record EnumUse(string Kind, string Name);
 
 abstract record Member { }
 sealed record Pad(int? Bytes, int? Align, bool Serialize = false) : Member;
-sealed record Field(string Name, string TypeName, WireType Type, EnumUse? EnumUse, Expr? Value) : Member 
+sealed record Field(string Name, string TypeName, WireType Type, EnumUse? EnumUse, Expr? Value) : Member
 {
-    public string? Enum => EnumUse is { Kind: "enum" } use ? use.Name.Local() : null; 
+    public string? Enum => EnumUse is { Kind: "enum" } use ? use.Name.Local() : null;
 }
 sealed record ListOf(string Name, string TypeName, WireType Type, EnumUse? EnumUse, Expr? Length) : Member;
 sealed record Fd(string Name) : Member;
-sealed record FdList(string Name, Expr? Length) : Member;     
-sealed record ValueParam(string MaskType, string MaskName, string ListName) : Member; 
+sealed record FdList(string Name, Expr? Length) : Member;
+sealed record ValueParam(string MaskType, string MaskName, string ListName) : Member;
 sealed record Switch(string Name, Expr Selector, Case[] Cases, StartAlign? RequiredStartAlign) : Member;
 sealed record Case(string? Name, bool IsBitCase, Expr[] Values, long Bits, Member[] Members,
     StartAlign? RequiredStartAlign, int Size, bool IsFixed);
@@ -384,7 +400,7 @@ sealed class ProtocolReader
     static readonly System.Collections.Concurrent.ConcurrentDictionary<string, XElement> XmlCache = new();
 
     readonly string directory;
-    readonly Dictionary<string, List<object>> loaded = []; 
+    readonly Dictionary<string, List<object>> loaded = [];
 
     readonly Dictionary<string, WireType> types = new()
     {
@@ -406,14 +422,14 @@ sealed class ProtocolReader
     readonly Dictionary<string, EnumType> enums = [];
 
     public string Namespace { get; }
-    public ExtensionInfo? Extension { get; }        
+    public ExtensionInfo? Extension { get; }
     public bool IsCore => Extension is null;
     public string[] Imports { get; }
 
     public EnumType[] Enums { get; }
-    public AliasType[] Aliases { get; }             
+    public AliasType[] Aliases { get; }
     public XidUnionType[] XidUnions { get; }
-    public StructType[] Structs { get; }            
+    public StructType[] Structs { get; }
     public UnionType[] Unions { get; }
     public Request[] Requests { get; }
     public Reply[] Replies { get; }
@@ -431,7 +447,7 @@ sealed class ProtocolReader
             root.IntAttr("major-version") ?? 0, root.IntAttr("minor-version") ?? 0);
         Imports = [.. root.Elements("import").Select(i => i.Value.Trim())];
 
-        Collect("xproto"); 
+        Collect("xproto");
         var defined = Collect(file);
         Enums = [.. defined.OfType<EnumType>()];
         Aliases = [.. defined.OfType<AliasType>()];
@@ -482,10 +498,10 @@ sealed class ProtocolReader
         foreach (var import in xml.Elements("import"))
             Collect(import.Value);
 
-        foreach (var e in xml.Elements("enum")) 
+        foreach (var e in xml.Elements("enum"))
         {
             var en = new EnumType(e);
-            enums[en.Name] = en; 
+            enums[en.Name] = en;
             defined.Add(en);
         }
 
@@ -506,7 +522,7 @@ sealed class ProtocolReader
             defined.Add(type);
         }
 
-        
+
         foreach (var field in xml.Descendants("field"))
             if (field.Attribute("enum") is { } use && enums.TryGetValue(use.Value.Local(), out var en) && en.Width == 0
                 && types.TryGetValue(field.Attr("type").Local(), out var type))
@@ -527,7 +543,7 @@ sealed class ProtocolReader
         foreach (var member in members.OnWire())
         {
             var bytes = WireMath.SizeOf(member, size);
-            size += bytes ?? (member as Field)?.Type.Size ?? 0; 
+            size += bytes ?? (member as Field)?.Type.Size ?? 0;
             isFixed &= bytes is not null;
         }
         return (size, isFixed);
@@ -594,7 +610,7 @@ sealed class ProtocolReader
     {
         "value" => ParseNumber(e.Value),
         "bit" => 1L << (int)ParseNumber(e.Value),
-        _ => enums[e.Attr("ref").Local()][e.Value.Trim()], 
+        _ => enums[e.Attr("ref").Local()][e.Value.Trim()],
     };
 
     public static long ParseNumber(string text)
@@ -612,7 +628,7 @@ sealed class Request(XElement e, ProtocolReader protocol)
     public string Name { get; } = e.Attr("name");
     public int Opcode { get; } = int.Parse(e.Attr("opcode"));
     public bool CombineAdjacent { get; } = e.BoolAttr("combine-adjacent");
-    public Member[] Members { get; } = protocol.ReadMembers(e.Elements()); 
+    public Member[] Members { get; } = protocol.ReadMembers(e.Elements());
     public StartAlign? RequiredStartAlign { get; } = ProtocolReader.StartAlignOf(e);
     public Doc? Doc { get; } = ProtocolReader.DocOf(e);
     public Reply? Reply { get; } = e.Element("reply") is { } reply ? new Reply(reply, protocol) : null;
@@ -623,9 +639,9 @@ sealed class Request(XElement e, ProtocolReader protocol)
     public Signature Signature { get; private set; } = new([], []);
     public Declaration[] Declarations { get; private set; } = [];
 
-    readonly List<Param> parameters = [];   
-    readonly List<string> extras = [];      
-    readonly List<Declaration> body = [];   
+    readonly List<Param> parameters = [];
+    readonly List<string> extras = [];
+    readonly List<Declaration> body = [];
     int padCount;
 
     public void Analyze()
@@ -668,7 +684,7 @@ sealed class Request(XElement e, ProtocolReader protocol)
             case Field f:
                 {
                     var name = f.Name.Escape();
-                    var storage = f.Type.CsName == "bool" ? "byte" : f.Type.CsName; 
+                    var storage = f.Type.CsName == "bool" ? "byte" : f.Type.CsName;
 
                     string? parameterType;
                     string fieldType, value;
@@ -740,10 +756,10 @@ sealed class Request(XElement e, ProtocolReader protocol)
                 case ListOf { Type.IsFixed: true } list:
                     length.Add(list.Length is null ? Extra($"{list.Name}_len") : Render(list.Length), list.Type.Size);
                     break;
-                case Field field: 
+                case Field field:
                     length.Add(Extra($"{field.Name}_bytes"), 1);
                     break;
-                case ListOf list: 
+                case ListOf list:
                     length.Add(Extra($"{list.Name}_bytes"), 1);
                     break;
             }
@@ -755,7 +771,7 @@ sealed class Request(XElement e, ProtocolReader protocol)
     {
         var field = Members.OfType<Field>().FirstOrDefault(f => f.Value is null && f.Name == name);
         if (field == null)
-            return Extra(name); 
+            return Extra(name);
 
         var parameter = name.Escape();
         var type = field.Type.CsName;
@@ -786,7 +802,7 @@ abstract class Message
 
     readonly HashSet<string> usedNames = ["ResponseType", "Sequence", "Number", "Length", "ByteSize", "EventType", "Extension", "ErrorCode", "Verify", "FromBytes"];
     readonly List<string> properties = [];
-    readonly Dictionary<string, Prop> props = [];         
+    readonly Dictionary<string, Prop> props = [];
     readonly List<string> runtime = [];
     int offset = 1;
     int fixedEnd = -1;
@@ -794,7 +810,7 @@ abstract class Message
     bool needsSumPop;
 
     public string Name { get; protected init; } = "";
-    public Member[]? Members { get; protected init; }    
+    public Member[]? Members { get; protected init; }
     public StartAlign? RequiredStartAlign { get; protected init; }
     public Doc? Doc { get; protected init; }
 
@@ -943,7 +959,7 @@ abstract class Message
     void SkipHeader(Member member)
     {
         if (offset >= BodyAt || HeaderAt == BodyAt)
-            return; 
+            return;
         if (offset >= HeaderAt || WireMath.SizeOf(member, offset) is not { } s || offset + s > HeaderAt)
             offset = BodyAt;
     }
@@ -984,7 +1000,7 @@ abstract class Message
 
 sealed class Reply : Message
 {
-    public Reply(XElement e, ProtocolReader protocol) 
+    public Reply(XElement e, ProtocolReader protocol)
     {
         Name = e.Parent!.Attr("name") + "Reply";
         Members = protocol.ReadMembers(e.Elements());
