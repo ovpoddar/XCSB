@@ -14,19 +14,59 @@ const string I1 = "    ";
 const string outputPath = "OutPut";
 
 
-using (var stream = new StreamWriter("out.G.cs"))
+foreach (var item in Directory.GetFiles(source, "*.xml").Order(StringComparer.Ordinal))
 {
-    stream.WriteLine("using System;");
-    stream.WriteLine("using System.Runtime.CompilerServices;");
-    stream.WriteLine("using System.Runtime.InteropServices;");
-    stream.WriteLine("using Xcsb.Connection.Helpers;");
-    stream.WriteLine("using Xcsb.Connection.Models;");
-    stream.WriteLine("using Xcsb.Connection.Response;");
-    stream.WriteLine("using Xcsb.Connection.Response.Contract;");
+    var reader = new ProtocolReader(item);
+    var path = Path.Join(outputPath, reader.Namespace);
+    if (!Directory.Exists(path))
+        Directory.CreateDirectory(path);
 
-    foreach (var item in Directory.GetFiles(source, "*.xml").Order(StringComparer.Ordinal))
+    if (reader.Enums.Length != 0)
     {
-        var reader = new ProtocolReader(item);
+        using var stream = new StreamWriter(Path.Join(path, "Enums.cs"));
+        foreach (var enums in reader.Enums)
+        {
+            stream.Write("public enum ");
+            stream.Write(enums.Name);
+            stream.Write(" : ");
+            stream.WriteLine(enums.Width switch
+            {
+                1 => "byte",
+                2 => "ushort",
+                4 => "int",
+                8 => "ulong",
+                _ => enums.Items.Max(a => a.Value) switch
+                {
+                    <= byte.MaxValue => "byte",
+                    <= ushort.MaxValue => "ushort",
+                    <= int.MaxValue => "int",
+                    <= long.MaxValue => "long",
+                }
+            });
+            stream.WriteLine("{");
+            foreach (var enumItem in enums.Items)
+            {
+                stream.Write(I1);
+                stream.Write(enumItem.Name);
+                stream.Write(" = ");
+                stream.Write(enumItem.Value);
+                stream.WriteLine(",");
+            }
+            stream.WriteLine("}");
+        }
+
+    }
+
+    if (reader.Requests.Length != 0)
+    {
+        using var stream = new StreamWriter(Path.Join(path, "Requests.cs"));
+        stream.WriteLine("using System;");
+        stream.WriteLine("using System.Runtime.CompilerServices;");
+        stream.WriteLine("using System.Runtime.InteropServices;");
+        stream.WriteLine("using Xcsb.Connection.Helpers;");
+        stream.WriteLine("using Xcsb.Connection.Models;");
+        stream.WriteLine("using Xcsb.Connection.Response;");
+        stream.WriteLine("using Xcsb.Connection.Response.Contract;");
         stream.WriteLine($"namespace {reader.Namespace}");
         stream.WriteLine("{");
         foreach (var request in reader.Requests)
@@ -39,6 +79,21 @@ using (var stream = new StreamWriter("out.G.cs"))
                 stream.WriteLine($"{I1}{I1}{m.Access} readonly {m.Type} {m.Name} = {m.Value};");
             stream.WriteLine($"{I1}}}");
         }
+        stream.WriteLine("}");
+    }
+
+    if (reader.Replies.Length != 0)
+    {
+        using var stream = new StreamWriter(Path.Join(path, "Replies.cs"));
+        stream.WriteLine("using System;");
+        stream.WriteLine("using System.Runtime.CompilerServices;");
+        stream.WriteLine("using System.Runtime.InteropServices;");
+        stream.WriteLine("using Xcsb.Connection.Helpers;");
+        stream.WriteLine("using Xcsb.Connection.Models;");
+        stream.WriteLine("using Xcsb.Connection.Response;");
+        stream.WriteLine("using Xcsb.Connection.Response.Contract;");
+        stream.WriteLine($"namespace {reader.Namespace}");
+        stream.WriteLine("{");
         foreach (var reply in reader.Replies)
         {
             if (reply.Todo != null)
@@ -89,6 +144,21 @@ using (var stream = new StreamWriter("out.G.cs"))
             stream.WriteLine($"{I1}}}");
             stream.WriteLine();
         }
+        stream.WriteLine("}");
+    }
+
+    if (reader.Events.Length != 0)
+    {
+        using var stream = new StreamWriter(Path.Join(path, "Events.cs"));
+        stream.WriteLine("using System;");
+        stream.WriteLine("using System.Runtime.CompilerServices;");
+        stream.WriteLine("using System.Runtime.InteropServices;");
+        stream.WriteLine("using Xcsb.Connection.Helpers;");
+        stream.WriteLine("using Xcsb.Connection.Models;");
+        stream.WriteLine("using Xcsb.Connection.Response;");
+        stream.WriteLine("using Xcsb.Connection.Response.Contract;");
+        stream.WriteLine($"namespace {reader.Namespace}");
+        stream.WriteLine("{");
         foreach (var ev in reader.Events)
         {
             if (ev.Todo != null)
@@ -141,7 +211,20 @@ using (var stream = new StreamWriter("out.G.cs"))
             stream.WriteLine($"{I1}}}");
             stream.WriteLine();
         }
+        stream.WriteLine("}");
+    }
 
+    using (var stream = new StreamWriter(Path.Join(path, "Interface.cs")))
+    {
+        stream.WriteLine("using System;");
+        stream.WriteLine("using System.Runtime.CompilerServices;");
+        stream.WriteLine("using System.Runtime.InteropServices;");
+        stream.WriteLine("using Xcsb.Connection.Helpers;");
+        stream.WriteLine("using Xcsb.Connection.Models;");
+        stream.WriteLine("using Xcsb.Connection.Response;");
+        stream.WriteLine("using Xcsb.Connection.Response.Contract;");
+        stream.WriteLine($"namespace {reader.Namespace}");
+        stream.WriteLine("{");
         var name = reader.Namespace.Split('.')[^1].ToPascalCase();
         stream.WriteLine($"{I1}public interface I{name}VoidProto");
         stream.WriteLine($"{I1}{{");
