@@ -117,7 +117,7 @@ internal sealed class XcsbExtension : IXExtensionInternal
         _responseMap[(1, null, null)] = new MappingDetails(XResponseType.Reply, null);
     }
 
-    public void RegisterX1Event<T>(XEventType type, string extensionName = "") where T : unmanaged, IXEvent<T>
+    public void RegisterX1Event<T>(XEventType type, string extensionName = "") where T : struct, IXEvent<T>
     {
         var responseType = type == 11
             ? XResponseType.Notify

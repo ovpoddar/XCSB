@@ -99,7 +99,7 @@ internal sealed partial class XProto : IXProto
         extension.RegisterX1Event<ExposeEvent>(EventType.Expose);
         extension.RegisterX1Event<FocusInEvent>(EventType.FocusIn);
         extension.RegisterX1Event<FocusOutEvent>(EventType.FocusOut);
-        extension.RegisterX1Event<GraphicsExposeEvent>(EventType.GraphicsExpose);
+        extension.RegisterX1Event<GraphicsExposureEvent>(EventType.GraphicsExpose);
         extension.RegisterX1Event<GravityNotifyEvent>(EventType.GravityNotify);
         extension.RegisterX1Event<KeymapNotifyEvent>(EventType.KeymapNotify);
         extension.RegisterX1Event<KeyPressEvent>(EventType.KeyPress);
@@ -109,9 +109,9 @@ internal sealed partial class XProto : IXProto
         extension.RegisterX1Event<MappingNotifyEvent>(EventType.MappingNotify);
         extension.RegisterX1Event<MapRequestEvent>(EventType.MapRequest);
         extension.RegisterX1Event<MotionNotifyEvent>(EventType.MotionNotify);
-        extension.RegisterX1Event<NoExposeEvent>(EventType.NoExpose);
+        extension.RegisterX1Event<NoExposureEvent>(EventType.NoExpose);
         extension.RegisterX1Event<PropertyNotifyEvent>(EventType.PropertyNotify);
-        extension.RegisterX1Event<ReParentNotifyEvent>(EventType.ReParentNotify);
+        extension.RegisterX1Event<ReparentNotifyEvent>(EventType.ReParentNotify);
         extension.RegisterX1Event<ResizeRequestEvent>(EventType.ResizeRequest);
         extension.RegisterX1Event<SelectionClearEvent>(EventType.SelectionClear);
         extension.RegisterX1Event<SelectionNotifyEvent>(EventType.SelectionNotify);
