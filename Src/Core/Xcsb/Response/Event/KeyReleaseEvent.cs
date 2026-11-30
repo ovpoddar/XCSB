@@ -7,36 +7,6 @@ using Xcsb.Response.Contract;
 
 namespace Xcsb.Response.Event;
 
-[StructLayout(LayoutKind.Sequential, Pack = 1, Size = 32)]
-public struct KeyReleaseEvent : IXEvent<KeyReleaseEvent>
-{
-    public readonly ResponseHeader<ResponseType, byte> ResponseHeader;
-    public uint TimeStamp;
-    public uint RootWindow;
-    public uint EventWindow;
-    public uint ChildWindow;
-    public short RootX;
-    public short RootY;
-    public short EventX;
-    public short EventY;
-    public KeyButMask State;
-    private sbyte _isSameScreen;
-    public bool IsSameScreen => _isSameScreen == 1;
-
-    public ref readonly KeyReleaseEvent Cast(Span<byte> response)
-    {
-        ref readonly var result = ref response.AsStruct<KeyReleaseEvent>();
-            if (result.ResponseHeader.Reply != ResponseType.KeyRelease || response.Length != 32)
-            throw new Exception("Invalid response");
-        return ref result;
-    }
-
-    public KeyReleaseEvent FromBytes(byte[] response)
-    {
-        return response.AsSpan().ToStruct<KeyReleaseEvent>();
-    }
-}
-
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
 public readonly struct KeyReleaseEvent : IXEvent<KeyReleaseEvent>
 {
@@ -51,7 +21,7 @@ public readonly struct KeyReleaseEvent : IXEvent<KeyReleaseEvent>
         _data = data;
     }
 
-    public byte ResponseType => _data[0];
+    public ResponseType ResponseType => (ResponseType)_data[0];
     public ushort Sequence => Unsafe.As<byte, ushort>(ref _data[2]);
     public byte Detail => _data[1];
     public uint Time => Unsafe.As<byte, uint>(ref _data[4]);
@@ -62,7 +32,7 @@ public readonly struct KeyReleaseEvent : IXEvent<KeyReleaseEvent>
     public short RootY => Unsafe.As<byte, short>(ref _data[22]);
     public short EventX => Unsafe.As<byte, short>(ref _data[24]);
     public short EventY => Unsafe.As<byte, short>(ref _data[26]);
-    public ushort State => Unsafe.As<byte, ushort>(ref _data[28]);
+    public KeyButMask State => Unsafe.As<byte, KeyButMask>(ref _data[28]);
     public bool SameScreen => _data[30] != 0;
 
     public KeyReleaseEvent FromBytes(byte[] response) => new KeyReleaseEvent(response);

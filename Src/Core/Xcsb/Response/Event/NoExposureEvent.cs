@@ -6,30 +6,6 @@ using Xcsb.Response.Contract;
 
 namespace Xcsb.Response.Event;
 
-[StructLayout(LayoutKind.Sequential, Pack = 1, Size = 32)]
-public struct NoExposeEvent : IXEvent<NoExposeEvent>
-{
-    public readonly ResponseHeader<ResponseType, byte> ResponseHeader;
-    public uint Drawable;
-    public ushort MinorOpcode;
-    public byte MajorOpcode;
-
-
-    public ref readonly NoExposeEvent Cast(Span<byte> response)
-    {
-        ref readonly var result = ref response.AsStruct<NoExposeEvent>();
-            if (result.ResponseHeader.Reply != ResponseType.NoExpose || response.Length != 32)
-            throw new Exception("Invalid response");
-        return ref result;
-    }
-
-    public NoExposeEvent FromBytes(byte[] response)
-    {
-        return response.AsSpan().ToStruct<NoExposeEvent>();
-    }
-}
-
-
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
 public readonly struct NoExposureEvent : IXEvent<NoExposureEvent>
 {
@@ -44,7 +20,7 @@ public readonly struct NoExposureEvent : IXEvent<NoExposureEvent>
         _data = data;
     }
 
-    public byte ResponseType => _data[0];
+    public ResponseType ResponseType => (ResponseType)_data[0];
     public ushort Sequence => Unsafe.As<byte, ushort>(ref _data[2]);
     public uint Drawable => Unsafe.As<byte, uint>(ref _data[4]);
     public ushort MinorOpcode => Unsafe.As<byte, ushort>(ref _data[8]);

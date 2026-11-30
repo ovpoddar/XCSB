@@ -5,34 +5,6 @@ using Xcsb.Connection.Response.Contract;
 using Xcsb.Response.Contract;
 
 namespace Xcsb.Response.Event;
-
-[StructLayout(LayoutKind.Sequential, Pack = 1, Size = 32)]
-public struct GraphicsExposeEvent : IXEvent<GraphicsExposeEvent>
-{
-    public readonly ResponseHeader<ResponseType, byte> ResponseHeader;
-    public uint Drawable;
-    public ushort X;
-    public ushort Y;
-    public ushort Width;
-    public ushort Height;
-    public ushort MinorOpcode;
-    public ushort Count;
-    public byte MajorOpcode;
-
-    public ref readonly GraphicsExposeEvent Cast(Span<byte> response)
-    {
-        ref readonly var result = ref response.AsStruct<GraphicsExposeEvent>();
-            if (result.ResponseHeader.Reply != ResponseType.GraphicsExpose || response.Length != 32)
-            throw new Exception("Invalid response");
-        return ref result;
-    }
-
-    public GraphicsExposeEvent FromBytes(byte[] response)
-    {
-        return response.AsSpan().ToStruct<GraphicsExposeEvent>();
-    }
-}
-
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
 public readonly struct GraphicsExposureEvent : IXEvent<GraphicsExposureEvent>
 {
@@ -47,7 +19,7 @@ public readonly struct GraphicsExposureEvent : IXEvent<GraphicsExposureEvent>
         _data = data;
     }
 
-    public byte ResponseType => _data[0];
+    public ResponseType ResponseType => (ResponseType)_data[0];
     public ushort Sequence => Unsafe.As<byte, ushort>(ref _data[2]);
     public uint Drawable => Unsafe.As<byte, uint>(ref _data[4]);
     public ushort X => Unsafe.As<byte, ushort>(ref _data[8]);
@@ -60,4 +32,3 @@ public readonly struct GraphicsExposureEvent : IXEvent<GraphicsExposureEvent>
 
     public GraphicsExposureEvent FromBytes(byte[] response) => new GraphicsExposureEvent(response);
 }
-

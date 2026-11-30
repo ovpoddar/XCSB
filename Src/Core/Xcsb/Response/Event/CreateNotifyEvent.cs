@@ -6,33 +6,6 @@ using Xcsb.Response.Contract;
 
 namespace Xcsb.Response.Event;
 
-[StructLayout(LayoutKind.Sequential, Pack = 1, Size = 32)]
-public struct CreateNotifyEvent : IXEvent<CreateNotifyEvent>
-{
-    public readonly ResponseHeader<ResponseType, byte> ResponseHeader;
-    public uint Parent;
-    public uint Window;
-    public short X;
-    public short Y;
-    public ushort Width;
-    public ushort Height;
-    public ushort BorderWidth;
-    private byte _overrideRedirect;
-
-    public bool OverrideRedirect => _overrideRedirect == 1;
-
-    public readonly bool Verify()
-    {
-        return ResponseHeader.Reply == ResponseType.CreateNotify && //this.ResponseHeader.Sequence == sequence &&
-               ResponseHeader.GetValue() == 0;
-    }
-
-    public CreateNotifyEvent FromBytes(byte[] response)
-    {
-        return response.AsSpan().ToStruct<CreateNotifyEvent>();
-    }
-}
-
 
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
 public readonly struct CreateNotifyEvent : IXEvent<CreateNotifyEvent>
@@ -48,7 +21,7 @@ public readonly struct CreateNotifyEvent : IXEvent<CreateNotifyEvent>
         _data = data;
     }
 
-    public byte ResponseType => _data[0];
+    public ResponseType ResponseType => (ResponseType)_data[0];
     public ushort Sequence => Unsafe.As<byte, ushort>(ref _data[2]);
     public uint Parent => Unsafe.As<byte, uint>(ref _data[4]);
     public uint Window => Unsafe.As<byte, uint>(ref _data[8]);

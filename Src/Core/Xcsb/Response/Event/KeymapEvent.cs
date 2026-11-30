@@ -5,27 +5,6 @@ using Xcsb.Response.Contract;
 
 namespace Xcsb.Response.Event;
 
-[StructLayout(LayoutKind.Sequential, Pack = 1, Size = 32)]
-public unsafe struct KeymapNotifyEvent : IXEvent<KeymapNotifyEvent>
-{
-    public readonly ResponseType Reply;
-    public fixed byte Keys[31];
-
-    public ref readonly KeymapNotifyEvent Cast(Span<byte> response)
-    {
-        ref readonly var result = ref response.AsStruct<KeymapNotifyEvent>();
-            if (result.Reply != ResponseType.KeymapNotify || response.Length != 32)
-            throw new Exception("Invalid response");
-        return ref result;
-    }
-
-    public KeymapNotifyEvent FromBytes(byte[] response)
-    {
-        return response.AsSpan().ToStruct<KeymapNotifyEvent>();
-    }
-}
-
-
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
 public readonly struct KeymapNotifyEvent : IXEvent<KeymapNotifyEvent>
 {
@@ -40,7 +19,7 @@ public readonly struct KeymapNotifyEvent : IXEvent<KeymapNotifyEvent>
         _data = data;
     }
 
-    public byte ResponseType => _data[0];
+    public ResponseType ResponseType => (ResponseType)_data[0];
     public ReadOnlySpan<byte> Keys => new ReadOnlySpan<byte>(_data, 1, 31);
 
     public KeymapNotifyEvent FromBytes(byte[] response) => new KeymapNotifyEvent(response);

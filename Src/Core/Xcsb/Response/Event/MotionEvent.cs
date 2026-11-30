@@ -6,36 +6,6 @@ using Xcsb.Response.Contract;
 
 namespace Xcsb.Response.Event;
 
-[StructLayout(LayoutKind.Sequential, Pack = 1, Size = 32)]
-public struct MotionNotifyEvent : IXEvent<MotionNotifyEvent>
-{
-    public readonly ResponseHeader<ResponseType, Motion> ResponseHeader;
-    public uint Time;
-    public uint Root;
-    public uint Window;
-    public uint Child;
-    public short RootX;
-    public short RootY;
-    public short EventX;
-    public short EventY;
-    public ushort State;
-    private sbyte _sameScreen;
-
-    public bool IsSameScreen => _sameScreen == 1;
-
-    public ref readonly MotionNotifyEvent Cast(Span<byte> response)
-    {
-        ref readonly var result = ref response.AsStruct<MotionNotifyEvent>();
-            if (result.ResponseHeader.Reply != ResponseType.MotionNotify || response.Length != 32)
-            throw new Exception("Invalid response");
-        return ref result;
-    }
-
-    public MotionNotifyEvent FromBytes(byte[] response)
-    {
-        return response.AsSpan().ToStruct<MotionNotifyEvent>();
-    }
-}
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
 public readonly struct MotionNotifyEvent : IXEvent<MotionNotifyEvent>
 {
@@ -50,9 +20,9 @@ public readonly struct MotionNotifyEvent : IXEvent<MotionNotifyEvent>
         _data = data;
     }
 
-    public byte ResponseType => _data[0];
+    public ResponseType ResponseType => (ResponseType)_data[0];
     public ushort Sequence => Unsafe.As<byte, ushort>(ref _data[2]);
-    public byte Detail => _data[1];
+    public Motion Detail => (Motion)_data[1];
     public uint Time => Unsafe.As<byte, uint>(ref _data[4]);
     public uint Root => Unsafe.As<byte, uint>(ref _data[8]);
     public uint Event => Unsafe.As<byte, uint>(ref _data[12]);

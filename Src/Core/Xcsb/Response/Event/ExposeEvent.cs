@@ -6,24 +6,6 @@ using Xcsb.Response.Contract;
 
 namespace Xcsb.Response.Event;
 
-[StructLayout(LayoutKind.Sequential, Pack = 1, Size = 32)]
-public struct ExposeEvent : IXEvent<ExposeEvent>
-{
-    public readonly ResponseHeader<ResponseType, byte> ResponseHeader;
-    public uint Window;
-    public ushort X;
-    public ushort Y;
-    public ushort Width;
-    public ushort Height;
-    public ushort Count;
-
-    public ExposeEvent FromBytes(byte[] response)
-    {
-        return response.AsSpan().ToStruct<ExposeEvent>();
-    }
-}
-
-
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
 public readonly struct ExposeEvent : IXEvent<ExposeEvent>
 {
@@ -38,7 +20,7 @@ public readonly struct ExposeEvent : IXEvent<ExposeEvent>
         _data = data;
     }
 
-    public byte ResponseType => _data[0];
+    public ResponseType ResponseType => (ResponseType)_data[0];
     public ushort Sequence => Unsafe.As<byte, ushort>(ref _data[2]);
     public uint Window => Unsafe.As<byte, uint>(ref _data[4]);
     public ushort X => Unsafe.As<byte, ushort>(ref _data[8]);

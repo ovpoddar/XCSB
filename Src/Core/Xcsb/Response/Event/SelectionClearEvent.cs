@@ -7,29 +7,6 @@ using Xcsb.Response.Contract;
 
 namespace Xcsb.Response.Event;
 
-[StructLayout(LayoutKind.Sequential, Pack = 1, Size = 32)]
-public struct SelectionClearEvent : IXEvent<SelectionClearEvent>
-{
-    public readonly ResponseHeader<ResponseType, byte> ResponseHeader;
-    public uint Time;
-    public uint Owner;
-    public ATOM Selection;
-
-    public ref readonly SelectionClearEvent Cast(Span<byte> response)
-    {
-        ref readonly var result = ref response.AsStruct<SelectionClearEvent>();
-            if (result.ResponseHeader.Reply != ResponseType.SelectionClear || response.Length != 32)
-            throw new Exception("Invalid response");
-        return ref result;
-    }
-
-    public SelectionClearEvent FromBytes(byte[] response)
-    {
-        return response.AsSpan().ToStruct<SelectionClearEvent>();
-    }
-}
-
-
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
 public readonly struct SelectionClearEvent : IXEvent<SelectionClearEvent>
 {
@@ -44,11 +21,11 @@ public readonly struct SelectionClearEvent : IXEvent<SelectionClearEvent>
         _data = data;
     }
 
-    public byte ResponseType => _data[0];
+    public ResponseType ResponseType => (ResponseType)_data[0];
     public ushort Sequence => Unsafe.As<byte, ushort>(ref _data[2]);
     public uint Time => Unsafe.As<byte, uint>(ref _data[4]);
     public uint Owner => Unsafe.As<byte, uint>(ref _data[8]);
-    public uint Selection => Unsafe.As<byte, uint>(ref _data[12]);
+    public ATOM Selection => Unsafe.As<byte, ATOM>(ref _data[12]);
 
     public SelectionClearEvent FromBytes(byte[] response) => new SelectionClearEvent(response);
 }
