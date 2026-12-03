@@ -7,33 +7,26 @@ using Xcsb.Response.Replies.Internals;
 
 namespace Xcsb.Response.Replies;
 
-public struct AllocColorCellsReply : IXReply<AllocColorCellsReply, AllocColorCellsResponse>
-{
-    public readonly ResponseType Reply;
-    public readonly ushort Sequence;
-    public uint[] Pixels;
-    public ushort[] Masks;
-
-    internal AllocColorCellsReply(Span<byte> response)
+ [StructLayout(LayoutKind.Sequential, Pack = 1)]
+    public readonly struct AllocColorCellsReply : IXReply<AllocColorCellsReply, AllocColorCellsResponse>
     {
-        ref readonly var context = ref response.AsStruct<AllocColorCellsResponse>();
-        Reply = (ResponseType)context.ResponseHeader.Reply;
-        Sequence = context.ResponseHeader.Sequence;
+        private readonly byte[] _data;
 
-        var cursor = Unsafe.SizeOf<AllocColorCellsReply>();
-        var length = (context.NumberOfPixels * 4);
-        Pixels = context.NumberOfPixels == 0
-            ? []
-            : MemoryMarshal.Cast<byte, uint>(response.Slice(cursor, length)).ToArray();
-        cursor += length;
+        private AllocColorCellsReply(byte[] data)
+        {
+            if (data is null) throw new ArgumentNullException(nameof(data));
+            if (data.Length < 32)
+                throw new ArgumentException("Buffer too small for AllocColorCellsReply.", nameof(data));
+            _data = data;
+        }
 
-        Masks = context.NumberOfMasks == 0
-            ? []
-            : MemoryMarshal.Cast<byte, ushort>(response[cursor..]).ToArray();
+        public ResponseType ResponseType => (ResponseType)_data[0];
+        public ushort Sequence => Unsafe.As<byte, ushort>(ref _data[2]);
+        private uint Length => Unsafe.As<byte, uint>(ref _data[4]);
+        private ushort PixelsLen => Unsafe.As<byte, ushort>(ref _data[8]);
+        private ushort MasksLen => Unsafe.As<byte, ushort>(ref _data[10]);
+        public ReadOnlySpan<uint> Pixels => MemoryMarshal.Cast<byte, uint>(new ReadOnlySpan<byte>(_data, 32, PixelsLen * 4));
+        public ReadOnlySpan<uint> Masks => MemoryMarshal.Cast<byte, uint>(new ReadOnlySpan<byte>(_data, 32 + PixelsLen * 4, MasksLen * 4));
+
+        public AllocColorCellsReply FromBytes(byte[] response) => new AllocColorCellsReply(response);
     }
-
-    public AllocColorCellsReply FromBytes(byte[] response)
-    {
-        return new AllocColorCellsReply(response);
-    }
-}

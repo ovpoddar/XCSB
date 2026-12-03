@@ -9,32 +9,25 @@ namespace Xcsb.Response.Replies;
 
 public readonly struct QueryTreeReply : IXReply<QueryTreeReply, QueryTreeResponse>
 {
-    public readonly ResponseType Reply;
-    public readonly ushort Sequence;
-    public readonly uint Root;
-    public readonly uint Parent;
-    public readonly uint[] WindowChildren;
+    private readonly byte[] _data;
 
-    internal QueryTreeReply(Span<byte> response)
+    private QueryTreeReply(byte[] data)
     {
-        ref readonly var context = ref response.AsStruct<QueryTreeResponse>();
-
-        Reply = (ResponseType)context.ResponseHeader.Reply;
-        Sequence = context.ResponseHeader.Sequence;
-        Root = context.Root;
-        Parent = context.Parent;
-
-        if (context.WindowChildrenLength == 0)
-            WindowChildren = [];
-        else
-        {
-            var responseSize = Unsafe.SizeOf<QueryTreeResponse>();
-            WindowChildren = MemoryMarshal.Cast<byte, uint>(response[responseSize..]).ToArray();
-        }
+        if (data is null) throw new ArgumentNullException(nameof(data));
+        if (data.Length < 32)
+            throw new ArgumentException("Buffer too small for QueryTreeReply.", nameof(data));
+        _data = data;
     }
 
-    public QueryTreeReply FromBytes(byte[] response)
-    {
-        return new QueryTreeReply(response);
-    }
+    public ResponseType ResponseType => (ResponseType)_data[0];
+    public ushort Sequence => Unsafe.As<byte, ushort>(ref _data[2]);
+    private uint Length => Unsafe.As<byte, uint>(ref _data[4]);
+    public int ByteSize => checked(32 + (int)Length * 4);
+    public bool Verify(in ushort sequence) => ResponseType == ResponseType.Reply && Sequence == sequence;
+    public uint Root => Unsafe.As<byte, uint>(ref _data[8]);
+    public uint Parent => Unsafe.As<byte, uint>(ref _data[12]);
+    private ushort ChildrenLen => Unsafe.As<byte, ushort>(ref _data[16]);
+    public ReadOnlySpan<uint> Children => MemoryMarshal.Cast<byte, uint>(new ReadOnlySpan<byte>(_data, 32, ((int)ChildrenLen) * 4));
+
+    public QueryTreeReply FromBytes(byte[] response) => new QueryTreeReply(response);
 }

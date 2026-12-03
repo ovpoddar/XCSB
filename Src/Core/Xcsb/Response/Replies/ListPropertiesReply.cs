@@ -8,30 +8,24 @@ using Xcsb.Response.Replies.Internals;
 
 namespace Xcsb.Response.Replies;
 
-public readonly struct ListPropertiesReply:IXReply<ListPropertiesReply,ListPropertiesResponse>
+public readonly struct ListPropertiesReply : IXReply<ListPropertiesReply, ListPropertiesResponse>
 {
-    public readonly ResponseType Reply;
-    public readonly ushort Sequence;
-    public readonly ATOM[] Atoms;
+        private readonly byte[] _data;
 
-    internal ListPropertiesReply(Span<byte> response)
-    {
-        ref readonly var context = ref response.AsStruct<ListPropertiesResponse>();
-        Reply = (ResponseType)context.ResponseHeader.Reply;
-        Sequence = context.ResponseHeader.Sequence;
-
-        if (context.NumberOfProperties == 0)
-            Atoms = [];
-        else
+        private ListPropertiesReply(byte[] data)
         {
-            var cursor = Unsafe.SizeOf<ListPropertiesResponse>();
-            var length = context.NumberOfProperties * 4;
-            Atoms = MemoryMarshal.Cast<byte, ATOM>(response.Slice(cursor, length)).ToArray();
+            if (data is null) throw new ArgumentNullException(nameof(data));
+            if (data.Length < 32)
+                throw new ArgumentException("Buffer too small for ListPropertiesReply.", nameof(data));
+            _data = data;
         }
-    }
 
-    public ListPropertiesReply FromBytes(byte[] response)
-    {
-        return new ListPropertiesReply(response);
+        public ResponseType ResponseType => (ResponseType)_data[0];
+        public ushort Sequence => Unsafe.As<byte, ushort>(ref _data[2]);
+        private uint Length => Unsafe.As<byte, uint>(ref _data[4]);
+        public int ByteSize => checked(32 + (int)Length * 4);
+        private ushort AtomsLen => Unsafe.As<byte, ushort>(ref _data[8]);
+        public ReadOnlySpan<uint> Atoms => MemoryMarshal.Cast<byte, uint>(new ReadOnlySpan<byte>(_data, 32, ((int)AtomsLen) * 4));
+
+        public ListPropertiesReply FromBytes(byte[] response) => new ListPropertiesReply(response);
     }
-}

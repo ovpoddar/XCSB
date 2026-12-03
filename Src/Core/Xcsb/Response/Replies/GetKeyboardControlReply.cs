@@ -1,4 +1,5 @@
-﻿using Xcsb.Connection.Helpers;
+﻿using System.Runtime.CompilerServices;
+using Xcsb.Connection.Helpers;
 using Xcsb.Connection.Response.Contract;
 using Xcsb.Models;
 using Xcsb.Response.Contract;
@@ -8,38 +9,28 @@ namespace Xcsb.Response.Replies;
 
 public struct GetKeyboardControlReply: IXReply<GetKeyboardControlReply, GetKeyboardControlResponse>
 {
-    public readonly ResponseType Reply;
-    public readonly AutoRepeatMode AutoRepeatMode;
-    public readonly ushort Sequence;
-    public readonly uint Length;
-    public readonly uint LedMask;
-    public readonly byte KeyClickPercent;
-    public readonly byte BellPercent;
-    public readonly ushort BellPitch;
-    public readonly ushort BellDuration;
-    public readonly byte[] Repeats = new byte[32];
+        private readonly byte[] _data;
 
-    internal GetKeyboardControlReply(Span<byte> span)
-    {
-        unsafe
+        private GetKeyboardControlReply(byte[] data)
         {
-            ref readonly GetKeyboardControlResponse result = ref span.AsStruct<GetKeyboardControlResponse>();
-            Reply = (ResponseType)result.ResponseHeader.Reply;
-            AutoRepeatMode = result.ResponseHeader.GetValue();
-            Sequence = result.ResponseHeader.Sequence;
-            Length = result.Length;
-            LedMask = result.LedMask;
-            KeyClickPercent = result.KeyClickPercent;
-            BellPercent = result.BellPercent;
-            BellPitch = result.BellPitch;
-            BellDuration = result.BellDuration;
-            fixed(byte* p  = result.Repeats)
-                Repeats = new Span<byte>(p, 32).ToArray();
+            if (data is null) throw new ArgumentNullException(nameof(data));
+            if (data.Length < 52)
+                throw new ArgumentException("Buffer too small for GetKeyboardControlReply.", nameof(data));
+            _data = data;
         }
-    }
 
-    public GetKeyboardControlReply FromBytes(byte[] response)
-    {
-        return new GetKeyboardControlReply(response.AsSpan());
+        public ResponseType ResponseType => (ResponseType)_data[0];
+        public ushort Sequence => Unsafe.As<byte, ushort>(ref _data[2]);
+        private uint Length => Unsafe.As<byte, uint>(ref _data[4]);
+        public int ByteSize => checked(32 + (int)Length * 4);
+        public bool Verify(in ushort sequence) => ResponseType == ResponseType.Reply && Sequence == sequence;
+        public byte GlobalAutoRepeat => _data[1];
+        public uint LedMask => Unsafe.As<byte, uint>(ref _data[8]);
+        public byte KeyClickPercent => _data[12];
+        public byte BellPercent => _data[13];
+        public ushort BellPitch => Unsafe.As<byte, ushort>(ref _data[14]);
+        public ushort BellDuration => Unsafe.As<byte, ushort>(ref _data[16]);
+        public ReadOnlySpan<byte> AutoRepeats => new ReadOnlySpan<byte>(_data, 20, 32);
+
+        public GetKeyboardControlReply FromBytes(byte[] response) => new GetKeyboardControlReply(response);
     }
-}

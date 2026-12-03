@@ -7,30 +7,24 @@ using Xcsb.Response.Replies.Internals;
 
 namespace Xcsb.Response.Replies;
 
-public struct ListInstalledColormapsReply:IXReply<ListInstalledColormapsReply,ListInstalledColormapsResponse>
+public struct ListInstalledColormapsReply : IXReply<ListInstalledColormapsReply, ListInstalledColormapsResponse>
 {
-    public ResponseType Reply;
-    public ushort Sequence;
-    public uint[] Colormap;
+    private readonly byte[] _data;
 
-    internal ListInstalledColormapsReply(Span<byte> response)
+    private ListInstalledColormapsReply(byte[] data)
     {
-        ref readonly var context = ref response.AsStruct<ListInstalledColormapsResponse>();
-
-        Reply = (ResponseType)context.ResponseHeader.Reply;
-        Sequence = context.ResponseHeader.Sequence;
-        if (context.Length == 0)
-            Colormap = [];
-        else
-        {
-            var cursor = Unsafe.SizeOf<ListInstalledColormapsResponse>();
-            var length = context.NumberOfColormaps * 4;
-            Colormap = MemoryMarshal.Cast<byte, uint>(response.Slice(cursor, length)).ToArray();
-        }
+        if (data is null) throw new ArgumentNullException(nameof(data));
+        if (data.Length < 32)
+            throw new ArgumentException("Buffer too small for ListInstalledColormapsReply.", nameof(data));
+        _data = data;
     }
 
-    public ListInstalledColormapsReply FromBytes(byte[] response)
-    {
-        return new ListInstalledColormapsReply(response);
-    }
+    public ResponseType ResponseType => (ResponseType)_data[0];
+    public ushort Sequence => Unsafe.As<byte, ushort>(ref _data[2]);
+    private uint Length => Unsafe.As<byte, uint>(ref _data[4]);
+    public int ByteSize => checked(32 + (int)Length * 4);
+    private ushort CmapsLen => Unsafe.As<byte, ushort>(ref _data[8]);
+    public ReadOnlySpan<uint> Cmaps => MemoryMarshal.Cast<byte, uint>(new ReadOnlySpan<byte>(_data, 32, ((int)CmapsLen) * 4));
+
+    public ListInstalledColormapsReply FromBytes(byte[] response) => new ListInstalledColormapsReply(response);
 }

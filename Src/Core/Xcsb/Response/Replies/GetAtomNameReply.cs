@@ -1,4 +1,5 @@
 ﻿using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Text;
 using Xcsb.Connection.Helpers;
 using Xcsb.Connection.Response.Contract;
@@ -7,29 +8,27 @@ using Xcsb.Response.Replies.Internals;
 
 namespace Xcsb.Response.Replies;
 
-public readonly struct GetAtomNameReply: IXReply<GetAtomNameReply, GetAtomNameResponse>
+
+[StructLayout(LayoutKind.Sequential, Pack = 1)]
+public readonly struct GetAtomNameReply : IXReply<GetAtomNameReply, GetAtomNameResponse>
 {
-    public readonly ResponseType Reply;
-    public readonly ushort Sequence;
-    public readonly string Name;
+    private readonly byte[] _data;
 
-    internal GetAtomNameReply(Span<byte> response)
+    private GetAtomNameReply(byte[] data)
     {
-        ref readonly var context = ref response.AsStruct<GetAtomNameResponse>();
-        Reply = (ResponseType)context.ResponseHeader.Reply;
-        Sequence = context.ResponseHeader.Sequence;
-
-        if (context.Length == 0)
-            Name = string.Empty;
-        else
-        {
-            var cursor = Unsafe.SizeOf<GetAtomNameResponse>();
-            Name = Encoding.ASCII.GetString(response.Slice(cursor, context.LengthOfName).ToArray());
-        }
+        if (data is null) throw new ArgumentNullException(nameof(data));
+        if (data.Length < 32)
+            throw new ArgumentException("Buffer too small for GetAtomNameReply.", nameof(data));
+        _data = data;
     }
 
-    public GetAtomNameReply FromBytes(byte[] response)
-    {
-        return new GetAtomNameReply(response);
-    }
+    public ResponseType ResponseType => (ResponseType)_data[0];
+    public ushort Sequence => Unsafe.As<byte, ushort>(ref _data[2]);
+    private uint Length => Unsafe.As<byte, uint>(ref _data[4]);
+    public int ByteSize => checked(32 + (int)Length * 4);
+    public bool Verify(in ushort sequence) => ResponseType == ResponseType.Reply && Sequence == sequence;
+    private ushort NameLen => Unsafe.As<byte, ushort>(ref _data[8]);
+    public ReadOnlySpan<byte> Name => new ReadOnlySpan<byte>(_data, 32, (int)NameLen);
+
+    public GetAtomNameReply FromBytes(byte[] response) => new GetAtomNameReply(response);
 }

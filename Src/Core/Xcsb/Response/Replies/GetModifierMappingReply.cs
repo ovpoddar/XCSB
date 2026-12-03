@@ -9,29 +9,22 @@ namespace Xcsb.Response.Replies;
 
 public struct GetModifierMappingReply:IXReply<GetModifierMappingReply, GetModifierMappingResponse>
 {
-    public readonly ResponseType Reply;
-    public byte KeycodesPerModifier;
-    public readonly ushort Sequence;
-    public ulong[] Keycodes;
+        private readonly byte[] _data;
 
-    internal GetModifierMappingReply(Span<byte> response)
-    {
-        ref readonly var context = ref response.AsStruct<GetModifierMappingResponse>();
-        Reply = (ResponseType)context.ResponseHeader.Reply;
-        KeycodesPerModifier = context.ResponseHeader.GetValue();
-        Sequence = context.ResponseHeader.Sequence;
-        if (KeycodesPerModifier == 0)
-            Keycodes = [];
-        else
+        private GetModifierMappingReply(byte[] data)
         {
-            var cursor = Unsafe.SizeOf<GetModifierMappingResponse>();
-            var length = KeycodesPerModifier * 8;
-            Keycodes = MemoryMarshal.Cast<byte, ulong>(response[cursor..length]).ToArray();
+            if (data is null) throw new ArgumentNullException(nameof(data));
+            if (data.Length < 32)
+                throw new ArgumentException("Buffer too small for GetModifierMappingReply.", nameof(data));
+            _data = data;
         }
-    }
 
-    public GetModifierMappingReply FromBytes(byte[] response)
-    {
-        return new GetModifierMappingReply(response);
+        public ResponseType ResponseType => (ResponseType)_data[0];
+        public ushort Sequence => Unsafe.As<byte, ushort>(ref _data[2]);
+        private uint Length => Unsafe.As<byte, uint>(ref _data[4]);
+        public int ByteSize => checked(32 + (int)Length * 4);
+        public byte KeycodesPerModifier => _data[1];
+        public ReadOnlySpan<byte> Keycodes => new ReadOnlySpan<byte>(_data, 32, KeycodesPerModifier * 8);
+
+        public GetModifierMappingReply FromBytes(byte[] response) => new GetModifierMappingReply(response);
     }
-}

@@ -8,41 +8,25 @@ using Xcsb.Response.Replies.Internals;
 
 namespace Xcsb.Response.Replies;
 
-public readonly struct ListFontsReply: IXReply<ListFontsReply, ListFontsResponse>
+public readonly struct ListFontsReply : IXReply<ListFontsReply, ListFontsResponse>
 {
-    public readonly ResponseType Reply;
-    public readonly ushort Sequence;
-    public readonly string[] Fonts;
-    internal ListFontsReply(Span<byte> response)
+    private readonly byte[] _data;
+
+    private ListFontsReply(byte[] data)
     {
-        ref readonly var context = ref response.AsStruct<ListFontsResponse>();
-        Reply = (ResponseType)context.ResponseHeader.Reply;
-        Sequence = context.ResponseHeader.Sequence;
-        if (context.NumberOfFonts == 0)
-            Fonts = [];
-        else
-        {
-            var cursor = Unsafe.SizeOf<ListFontsResponse>();
-            Fonts = new string[context.NumberOfFonts];
-            var i = 0;
-            while (cursor < response.Length)
-            {
-                var length = response[cursor++];
-                if (length == 0)
-                    break;
-
-                Fonts[i++] = cursor + length > response.Length
-                    ? Encoding.UTF8.GetString(response[cursor..])
-                    : Encoding.UTF8.GetString(response.Slice(cursor, length));
-                cursor += length;
-            }
-
-            Debug.Assert(i == context.NumberOfFonts);
-        }
+        if (data is null) throw new ArgumentNullException(nameof(data));
+        if (data.Length < 32)
+            throw new ArgumentException("Buffer too small for ListFontsReply.", nameof(data));
+        _data = data;
     }
 
-    public ListFontsReply FromBytes(byte[] response)
-    {
-        return new ListFontsReply(response);
-    }
+    public ResponseType ResponseType => (ResponseType)_data[0];
+    public ushort Sequence => Unsafe.As<byte, ushort>(ref _data[2]);
+    private uint Length => Unsafe.As<byte, uint>(ref _data[4]);
+    public int ByteSize => checked(32 + (int)Length * 4);
+    public bool Verify(in ushort sequence) => ResponseType == ResponseType.Reply && Sequence == sequence;
+    private ushort NamesLen => Unsafe.As<byte, ushort>(ref _data[8]);
+    public StringView Fonts => new StringView(_data.AsSpan()[32..], this.NamesLen);
+
+    public ListFontsReply FromBytes(byte[] response) => new ListFontsReply(response);
 }

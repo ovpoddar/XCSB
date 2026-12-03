@@ -8,30 +8,27 @@ using Xcsb.Response.Replies.Internals;
 
 namespace Xcsb.Response.Replies;
 
-public readonly struct GetMotionEventsReply:IXReply<GetMotionEventsReply, GetMotionEventsResponse>
+public readonly struct GetMotionEventsReply : IXReply<GetMotionEventsReply, GetMotionEventsResponse>
 {
-    public readonly ResponseType Reply;
-    public readonly ushort Sequence;
-    public readonly TimeCoord[] Events;
+    private readonly byte[] _data;
 
-    internal GetMotionEventsReply(Span<byte> response)
+    private GetMotionEventsReply(byte[] data)
     {
-        ref readonly var context = ref response.AsStruct<GetMotionEventsResponse>();
-        Reply = (ResponseType)context.ResponseHeader.Reply;
-        Sequence = context.ResponseHeader.Sequence;
-        if (context.NumberOfEvents == 0)
-            Events = [];
-        else
-        {
-
-            var cursor = Unsafe.SizeOf<GetMotionEventsResponse>();
-            var length = (int)context.NumberOfEvents * 8;
-            Events = MemoryMarshal.Cast<byte, TimeCoord>(response[cursor..length]).ToArray();
-        }
+        if (data is null) throw new ArgumentNullException(nameof(data));
+        if (data.Length < 32)
+            throw new ArgumentException("Buffer too small for GetMotionEventsReply.", nameof(data));
+        _data = data;
     }
 
-    public GetMotionEventsReply FromBytes(byte[] response)
-    {
-        return new GetMotionEventsReply(response);
-    }
+    public ResponseType ResponseType => (ResponseType)_data[0];
+    public ushort Sequence => Unsafe.As<byte, ushort>(ref _data[2]);
+    private uint Length => Unsafe.As<byte, uint>(ref _data[4]);
+    public int ByteSize => checked(32 + (int)Length * 4);
+    public bool Verify(in ushort sequence) => ResponseType == ResponseType.Reply && Sequence == sequence;
+    private uint EventsLen => Unsafe.As<byte, uint>(ref _data[8]);
+    public ReadOnlySpan<TimeCoord> Events => MemoryMarshal.Cast<byte, TimeCoord>(new ReadOnlySpan<byte>(_data, 32, ((int)EventsLen) * 8));
+
+
+
+    public GetMotionEventsReply FromBytes(byte[] response) => new GetMotionEventsReply(response);
 }

@@ -1,4 +1,5 @@
-﻿using System.Runtime.InteropServices;
+﻿using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Text;
 using Xcsb.Connection.Response.Contract;
 using Xcsb.Models;
@@ -9,59 +10,38 @@ namespace Xcsb.Response.Replies;
 
 public readonly struct ListFontsWithInfoReply : IXReply<ListFontsWithInfoReply, ListFontsWithInfoResponse>
 {
-    public readonly ResponseType Reply;
-    public readonly ushort Sequence;
-    public readonly CharInfo MinBounds;
-    public readonly CharInfo MaxBounds;
-    public readonly ushort MinChar;
-    public readonly ushort MaxChar;
-    public readonly ushort DefaultChar;
-    public readonly FontDraw Direction;
-    public readonly byte MinByte;
-    public readonly byte MaxByte;
-    public readonly bool AllCharsExist;
-    public readonly ushort FontAscent;
-    public readonly ushort FontDescent;
-    public readonly uint ReplyHint;
-    public readonly FontProp[] Properties;
-    public readonly string Name;
+    private readonly byte[] _data;
 
-    internal ListFontsWithInfoReply(ref readonly ListFontsWithInfoResponse response, Span<byte> buffer)
+    private ListFontsWithInfoReply(byte[] data)
     {
-        Reply = (ResponseType)response.ResponseHeader.Reply;
-        Sequence = response.ResponseHeader.Sequence;
-        MinBounds = response.MinBounds;
-        MaxBounds = response.MaxBounds;
-        MinChar = response.MinChar;
-        MaxChar = response.MaxChar;
-        DefaultChar = response.DefaultChar;
-        Direction = response.Direction;
-        MinByte = response.MinByte;
-        MaxByte = response.MaxByte;
-        AllCharsExist = response.AllCharsExist == 1;
-        FontAscent = response.FontAscent;
-        FontDescent = response.FontDescent;
-        ReplyHint = response.ReplyHint;
-        var cursor = 0;
-        if (response.PropertiLenght == 0)
-            Properties = [];
-        else
-        {
-            var requiredSize = response.PropertiLenght * 8;
-            Properties = MemoryMarshal.Cast<byte, FontProp>(buffer[cursor..requiredSize]).ToArray();
-            cursor += requiredSize;
-        }
-
-        if (response.NameLength == 0)
-            Name = string.Empty;
-        else
-        {
-            Name = Encoding.UTF8.GetString(buffer.Slice(cursor, response.NameLength));
-        }
+        if (data is null) throw new ArgumentNullException(nameof(data));
+        if (data.Length < 60)
+            throw new ArgumentException("Buffer too small for ListFontsWithInfoReply.", nameof(data));
+        _data = data;
     }
 
-    public ListFontsWithInfoReply FromBytes(byte[] response)
-    {
-        throw new NotImplementedException();
-    }
+    public ResponseType ResponseType => (ResponseType)_data[0];
+    public ushort Sequence => Unsafe.As<byte, ushort>(ref _data[2]);
+    private uint Length => Unsafe.As<byte, uint>(ref _data[4]);
+    public int ByteSize => checked(32 + (int)Length * 4);
+    public bool Verify(in ushort sequence) => ResponseType == ResponseType.Reply && Sequence == sequence;
+    private byte NameLen => _data[1];
+    public readonly CharInfo MinBounds => Unsafe.As<byte, CharInfo>(ref _data[8]);
+    public readonly CharInfo MaxBounds => Unsafe.As<byte, CharInfo>(ref _data[24]);
+    public ushort MinCharOrByte2 => Unsafe.As<byte, ushort>(ref _data[40]);
+    public ushort MaxCharOrByte2 => Unsafe.As<byte, ushort>(ref _data[42]);
+    public ushort DefaultChar => Unsafe.As<byte, ushort>(ref _data[44]);
+    private ushort PropertiesLen => Unsafe.As<byte, ushort>(ref _data[46]);
+    public byte DrawDirection => _data[48];
+    public byte MinByte1 => _data[49];
+    public byte MaxByte1 => _data[50];
+    public bool AllCharsExist => _data[51] != 0;
+    public short FontAscent => Unsafe.As<byte, short>(ref _data[52]);
+    public short FontDescent => Unsafe.As<byte, short>(ref _data[54]);
+    public uint RepliesHint => Unsafe.As<byte, uint>(ref _data[56]);
+    public readonly ReadOnlySpan<FontProp> Properties =>
+         MemoryMarshal.Cast<byte, FontProp>(new ReadOnlySpan<byte>(_data, 60, PropertiesLen * 8));
+    public ReadOnlySpan<byte> Name => new ReadOnlySpan<byte>(_data, 60 + ((int)PropertiesLen) * 8, (int)NameLen);
+
+    public ListFontsWithInfoReply FromBytes(byte[] response) => new ListFontsWithInfoReply(response);
 }

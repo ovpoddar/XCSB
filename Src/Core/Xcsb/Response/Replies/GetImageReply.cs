@@ -6,32 +6,25 @@ using Xcsb.Response.Replies.Internals;
 
 namespace Xcsb.Response.Replies;
 
-public readonly struct GetImageReply: IXReply<GetImageReply,GetImageResponse>
+public readonly struct GetImageReply : IXReply<GetImageReply, GetImageResponse>
 {
-    public readonly ResponseType Reply;
-    public readonly byte Depth;
-    public readonly ushort Sequence;
-    public readonly uint VisualId;
-    public readonly byte[] Data;
+    private readonly byte[] _data;
 
-    internal GetImageReply(Span<byte> response)
+    private GetImageReply(byte[] data)
     {
-        ref readonly var context = ref response.AsStruct<GetImageResponse>();
-        Reply = (ResponseType)context.ResponseHeader.Reply;
-        Depth = context.ResponseHeader.GetValue();
-        Sequence = context.ResponseHeader.Sequence;
-        VisualId = context.VisualId;
-        if (context.Length == 0)
-            Data = [];
-        else
-        {
-            var cursor = Unsafe.SizeOf<GetImageResponse>();
-            Data = response.Slice(cursor, (int)(context.Length * 4)).ToArray();
-        }
+        if (data is null) throw new ArgumentNullException(nameof(data));
+        if (data.Length < 32)
+            throw new ArgumentException("Buffer too small for GetImageReply.", nameof(data));
+        _data = data;
     }
 
-    public GetImageReply FromBytes(byte[] response)
-    {
-        return new GetImageReply(response);
-    }
+    public ResponseType ResponseType => (ResponseType)_data[0];
+    public ushort Sequence => Unsafe.As<byte, ushort>(ref _data[2]);
+    private uint Length => Unsafe.As<byte, uint>(ref _data[4]);
+    public int ByteSize => checked(32 + (int)Length * 4);
+    public byte Depth => _data[1];
+    public uint Visual => Unsafe.As<byte, uint>(ref _data[8]);
+    public ReadOnlySpan<byte> Data => new ReadOnlySpan<byte>(_data, 32, ((int)Length * 4));
+
+    public GetImageReply FromBytes(byte[] response) => new GetImageReply(response);
 }

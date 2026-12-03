@@ -8,34 +8,26 @@ using Xcsb.Response.Replies.Internals;
 
 namespace Xcsb.Response.Replies;
 
-public readonly struct ListHostsReply : IXReply<ListHostsReply, ListHostsResponse> 
+public readonly struct ListHostsReply : IXReply<ListHostsReply, ListHostsResponse>
 {
-    public readonly ResponseType Reply;
-    public readonly AccessControlMode Mode;
-    public readonly ushort Sequence;
-    public readonly ushort NumberOfHosts;
-    public readonly uint[] Hosts;
+    private readonly byte[] _data;
 
-    internal ListHostsReply(Span<byte> response)
+    private ListHostsReply(byte[] data)
     {
-        ref readonly var context = ref response.AsStruct<ListHostsResponse>();
-        Reply = (ResponseType)context.ResponseHeader.Reply;
-        Mode = context.ResponseHeader.GetValue();
-        Sequence = context.ResponseHeader.Sequence;
-        NumberOfHosts = context.NumberOfHosts;
-
-        if (context.Length == 0)
-            Hosts = [];
-        else
-        {
-            var cursor = Unsafe.SizeOf<ListHostsResponse>();
-            var length = (int)context.Length * 4;
-            Hosts = MemoryMarshal.Cast<byte, uint>(response.Slice(cursor, length)).ToArray();
-        }
+        if (data is null) throw new ArgumentNullException(nameof(data));
+        if (data.Length < 32)
+            throw new ArgumentException("Buffer too small for ListHostsReply.", nameof(data));
+        _data = data;
     }
 
-    public ListHostsReply FromBytes(byte[] response)
-    {
-        return new ListHostsReply(response);
-    }
+    public ResponseType ResponseType => (ResponseType)_data[0];
+    public ushort Sequence => Unsafe.As<byte, ushort>(ref _data[2]);
+    private uint Length => Unsafe.As<byte, uint>(ref _data[4]);
+    public int ByteSize => checked(32 + (int)Length * 4);
+    public bool Verify(in ushort sequence) => ResponseType == ResponseType.Reply && Sequence == sequence;
+    public byte Mode => _data[1];
+    private ushort HostsLen => Unsafe.As<byte, ushort>(ref _data[8]);
+    public readonly ReadOnlySpan<uint> Hosts => MemoryMarshal.Cast<byte, uint>(new ReadOnlySpan<byte>(_data, 32, (int)Length * 4));
+
+    public ListHostsReply FromBytes(byte[] response) => new ListHostsReply(response);
 }

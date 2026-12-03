@@ -10,57 +10,40 @@ namespace Xcsb.Response.Replies;
 
 public struct QueryFontReply : IXReply<QueryFontReply, QueryFontResponse>
 {
-    public ResponseType Reply;
-    public ushort Sequence;
-    public CharInfo MinBounds;
-    public CharInfo MaxBounds;
-    public ushort MinChar;
-    public ushort MaxChar;
-    public ushort DefaultChar;
-    public FontDraw Direction;
-    public byte MinByte;
-    public byte MaxByte;
-    public ushort FontAscent;
-    public ushort FontDescent;
-    public FontProp[] Properties;
-    public CharInfo[] CharInfo;
+    private readonly byte[] _data;
 
-    internal QueryFontReply(Span<byte> response)
+    private QueryFontReply(byte[] data)
     {
-        ref readonly var context = ref response.AsStruct<QueryFontResponse>();
-        Reply = (ResponseType)context.ResponseHeader.Reply;
-        Sequence = context.ResponseHeader.Sequence;
-        MinBounds = context.MinBounds;
-        MaxBounds = context.MaxBounds;
-        MinChar = context.MinChar;
-        MaxChar = context.MaxChar;
-        DefaultChar = context.DefaultChar;
-        Direction = context.Direction;
-        MinByte = context.MinByte;
-        MaxByte = context.MaxByte;
-        FontAscent = context.FontAscent;
-
-        var cursor = Unsafe.SizeOf<QueryFontResponse>();
-        if (context.PropertiesLength == 0)
-            Properties = [];
-        else
-        {
-            var length = context.PropertiesLength * 8;
-            Properties = MemoryMarshal.Cast<byte, FontProp>(response.Slice(cursor, length)).ToArray();
-            cursor += length;
-        }
-
-        if (context.InfoLenght == 0)
-            CharInfo = [];
-        else
-        {
-            var length = (int)context.InfoLenght * 12;
-            CharInfo = MemoryMarshal.Cast<byte, CharInfo>(response.Slice(cursor, length)).ToArray();
-        }
+        if (data is null) throw new ArgumentNullException(nameof(data));
+        if (data.Length < 60)
+            throw new ArgumentException("Buffer too small for QueryFontReply.", nameof(data));
+        _data = data;
     }
 
-    public QueryFontReply FromBytes(byte[] response)
-    {
-        return new QueryFontReply(response);
-    }
+    public ResponseType ResponseType => (ResponseType)_data[0];
+    public ushort Sequence => Unsafe.As<byte, ushort>(ref _data[2]);
+    private uint Length => Unsafe.As<byte, uint>(ref _data[4]);
+    public int ByteSize => checked(32 + (int)Length * 4);
+    public bool Verify(in ushort sequence) => ResponseType == ResponseType.Reply && Sequence == sequence;
+    public CharInfo MinBounds => Unsafe.As<byte, CharInfo>(ref _data[8]);
+    public CharInfo MaxBounds => Unsafe.As<byte, CharInfo>(ref _data[24]);
+    public ushort MinCharOrByte2 => Unsafe.As<byte, ushort>(ref _data[40]);
+    public ushort MaxCharOrByte2 => Unsafe.As<byte, ushort>(ref _data[42]);
+    public ushort DefaultChar => Unsafe.As<byte, ushort>(ref _data[44]);
+    private ushort PropertiesLen => Unsafe.As<byte, ushort>(ref _data[46]);
+    public byte DrawDirection => _data[48];
+    public byte MinByte1 => _data[49];
+    public byte MaxByte1 => _data[50];
+    public bool AllCharsExist => _data[51] != 0;
+    public short FontAscent => Unsafe.As<byte, short>(ref _data[52]);
+    public short FontDescent => Unsafe.As<byte, short>(ref _data[54]);
+
+    private uint CharInfosLen => Unsafe.As<byte, uint>(ref _data[56]);
+    public ReadOnlySpan<FontProp> Properties =>
+        MemoryMarshal.Cast<byte, FontProp>(new ReadOnlySpan<byte>(_data, 60, PropertiesLen * 8));
+
+    public ReadOnlySpan<CharInfo> CharInfo =>
+        MemoryMarshal.Cast<byte, CharInfo>(new ReadOnlySpan<byte>(_data, 60 + (PropertiesLen * 8),
+            (int)CharInfosLen * 12));
+    public QueryFontReply FromBytes(byte[] response) => new QueryFontReply(response);
 }
