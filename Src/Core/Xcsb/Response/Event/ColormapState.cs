@@ -1,6 +1,6 @@
 ﻿namespace Xcsb.Response.Event;
 
-public enum ColorMapState : byte
+public enum ColormapState : byte
 {
     UnInstalled,
     Installed

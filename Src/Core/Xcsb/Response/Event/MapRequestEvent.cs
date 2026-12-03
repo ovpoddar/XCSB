@@ -1,29 +1,27 @@
-﻿using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 using Xcsb.Connection.Helpers;
 using Xcsb.Connection.Response.Contract;
 using Xcsb.Response.Contract;
 
 namespace Xcsb.Response.Event;
 
-[StructLayout(LayoutKind.Sequential, Pack = 1)]
-public readonly struct MapRequestEvent : IXEvent<MapRequestEvent>
+[StructLayout(LayoutKind.Sequential, Pack = 1, Size = 32)]
+public struct MapRequestEvent : IXEvent<MapRequestEvent>
 {
-    private readonly byte[] _data;
-    public const byte Number = 20;
+    public readonly ResponseHeader<ResponseType, byte> ResponseHeader;
+    public uint Parent;
+    public uint Window;
 
-    private MapRequestEvent(byte[] data)
+    public ref readonly MapRequestEvent Cast(Span<byte> response)
     {
-        if (data is null) throw new ArgumentNullException(nameof(data));
-        if (data.Length < 32)
-            throw new ArgumentException("Buffer too small for MapRequestEvent.", nameof(data));
-        _data = data;
+        ref readonly var result = ref response.AsStruct<MapRequestEvent>();
+            if (result.ResponseHeader.Reply != ResponseType.MapRequest || response.Length != 32)
+            throw new Exception("Invalid response");
+        return ref result;
     }
 
-    public ResponseType ResponseType => (ResponseType)_data[0];
-    public ushort Sequence => Unsafe.As<byte, ushort>(ref _data[2]);
-    public uint Parent => Unsafe.As<byte, uint>(ref _data[4]);
-    public uint Window => Unsafe.As<byte, uint>(ref _data[8]);
-
-    public MapRequestEvent FromBytes(byte[] response) => new MapRequestEvent(response);
+    public MapRequestEvent FromBytes(byte[] response)
+    {
+        return response.AsSpan().ToStruct<MapRequestEvent>();
+    }
 }

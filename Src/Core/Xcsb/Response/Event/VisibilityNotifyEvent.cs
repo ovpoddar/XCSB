@@ -1,29 +1,27 @@
-﻿using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 using Xcsb.Connection.Helpers;
 using Xcsb.Connection.Response.Contract;
 using Xcsb.Response.Contract;
 
 namespace Xcsb.Response.Event;
 
-[StructLayout(LayoutKind.Sequential, Pack = 1)]
-public readonly struct VisibilityNotifyEvent : IXEvent<VisibilityNotifyEvent>
+[StructLayout(LayoutKind.Sequential, Pack = 1, Size = 32)]
+public struct VisibilityNotifyEvent : IXEvent<VisibilityNotifyEvent>
 {
-    private readonly byte[] _data;
-    public const byte Number = 15;
+    public readonly ResponseHeader<ResponseType, byte> ResponseHeader;
+    public uint Window;
+    public Visibility State;
 
-    private VisibilityNotifyEvent(byte[] data)
+    public ref readonly VisibilityNotifyEvent Cast(Span<byte> response)
     {
-        if (data is null) throw new ArgumentNullException(nameof(data));
-        if (data.Length < 32)
-            throw new ArgumentException("Buffer too small for VisibilityNotifyEvent.", nameof(data));
-        _data = data;
+        ref readonly var result = ref response.AsStruct<VisibilityNotifyEvent>();
+            if (result.ResponseHeader.Reply != ResponseType.VisibilityNotify || response.Length != 32)
+            throw new Exception("Invalid response");
+        return ref result;
     }
 
-    public ResponseType ResponseType => (ResponseType)_data[0];
-    public ushort Sequence => Unsafe.As<byte, ushort>(ref _data[2]);
-    public uint Window => Unsafe.As<byte, uint>(ref _data[4]);
-    public Visibility State => (Visibility)_data[8];
-
-    public VisibilityNotifyEvent FromBytes(byte[] response) => new VisibilityNotifyEvent(response);
+    public VisibilityNotifyEvent FromBytes(byte[] response)
+    {
+        return response.AsSpan().ToStruct<VisibilityNotifyEvent>();
+    }
 }

@@ -1,5 +1,4 @@
-﻿using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 using Xcsb.Connection.Helpers;
 using Xcsb.Connection.Response.Contract;
 using Xcsb.Masks;
@@ -7,33 +6,32 @@ using Xcsb.Response.Contract;
 
 namespace Xcsb.Response.Event;
 
-[StructLayout(LayoutKind.Sequential, Pack = 1)]
-public readonly struct KeyReleaseEvent : IXEvent<KeyReleaseEvent>
+[StructLayout(LayoutKind.Sequential, Pack = 1, Size = 32)]
+public struct KeyReleaseEvent : IXEvent<KeyReleaseEvent>
 {
-    private readonly byte[] _data;
-    public const byte Number = 3;
+    public readonly ResponseHeader<ResponseType, byte> ResponseHeader;
+    public uint TimeStamp;
+    public uint RootWindow;
+    public uint EventWindow;
+    public uint ChildWindow;
+    public short RootX;
+    public short RootY;
+    public short EventX;
+    public short EventY;
+    public KeyButMask State;
+    private sbyte _isSameScreen;
+    public bool IsSameScreen => _isSameScreen == 1;
 
-    private KeyReleaseEvent(byte[] data)
+    public ref readonly KeyReleaseEvent Cast(Span<byte> response)
     {
-        if (data is null) throw new ArgumentNullException(nameof(data));
-        if (data.Length < 32)
-            throw new ArgumentException("Buffer too small for KeyReleaseEvent.", nameof(data));
-        _data = data;
+        ref readonly var result = ref response.AsStruct<KeyReleaseEvent>();
+            if (result.ResponseHeader.Reply != ResponseType.KeyRelease || response.Length != 32)
+            throw new Exception("Invalid response");
+        return ref result;
     }
 
-    public ResponseType ResponseType => (ResponseType)_data[0];
-    public ushort Sequence => Unsafe.As<byte, ushort>(ref _data[2]);
-    public byte Detail => _data[1];
-    public uint Time => Unsafe.As<byte, uint>(ref _data[4]);
-    public uint Root => Unsafe.As<byte, uint>(ref _data[8]);
-    public uint Event => Unsafe.As<byte, uint>(ref _data[12]);
-    public uint Child => Unsafe.As<byte, uint>(ref _data[16]);
-    public short RootX => Unsafe.As<byte, short>(ref _data[20]);
-    public short RootY => Unsafe.As<byte, short>(ref _data[22]);
-    public short EventX => Unsafe.As<byte, short>(ref _data[24]);
-    public short EventY => Unsafe.As<byte, short>(ref _data[26]);
-    public KeyButMask State => Unsafe.As<byte, KeyButMask>(ref _data[28]);
-    public bool SameScreen => _data[30] != 0;
-
-    public KeyReleaseEvent FromBytes(byte[] response) => new KeyReleaseEvent(response);
+    public KeyReleaseEvent FromBytes(byte[] response)
+    {
+        return response.AsSpan().ToStruct<KeyReleaseEvent>();
+    }
 }
