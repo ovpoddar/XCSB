@@ -24,7 +24,7 @@ public struct GetKeyboardControlReply: IXReply<GetKeyboardControlReply, GetKeybo
         private uint Length => Unsafe.As<byte, uint>(ref _data[4]);
         public int ByteSize => checked(32 + (int)Length * 4);
         public bool Verify(in ushort sequence) => ResponseType == ResponseType.Reply && Sequence == sequence;
-        public byte GlobalAutoRepeat => _data[1];
+        public AutoRepeatMode GlobalAutoRepeat => (AutoRepeatMode)_data[1];
         public uint LedMask => Unsafe.As<byte, uint>(ref _data[8]);
         public byte KeyClickPercent => _data[12];
         public byte BellPercent => _data[13];

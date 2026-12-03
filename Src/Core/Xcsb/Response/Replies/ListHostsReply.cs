@@ -25,7 +25,7 @@ public readonly struct ListHostsReply : IXReply<ListHostsReply, ListHostsRespons
     private uint Length => Unsafe.As<byte, uint>(ref _data[4]);
     public int ByteSize => checked(32 + (int)Length * 4);
     public bool Verify(in ushort sequence) => ResponseType == ResponseType.Reply && Sequence == sequence;
-    public byte Mode => _data[1];
+    public AccessControlMode Mode => (AccessControlMode)_data[1];
     private ushort HostsLen => Unsafe.As<byte, ushort>(ref _data[8]);
     public readonly ReadOnlySpan<uint> Hosts => MemoryMarshal.Cast<byte, uint>(new ReadOnlySpan<byte>(_data, 32, (int)Length * 4));
 

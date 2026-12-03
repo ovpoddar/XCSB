@@ -26,7 +26,7 @@ namespace Xcsb.Response.Replies;
         private ushort PixelsLen => Unsafe.As<byte, ushort>(ref _data[8]);
         private ushort MasksLen => Unsafe.As<byte, ushort>(ref _data[10]);
         public ReadOnlySpan<uint> Pixels => MemoryMarshal.Cast<byte, uint>(new ReadOnlySpan<byte>(_data, 32, PixelsLen * 4));
-        public ReadOnlySpan<uint> Masks => MemoryMarshal.Cast<byte, uint>(new ReadOnlySpan<byte>(_data, 32 + PixelsLen * 4, MasksLen * 4));
+        public ReadOnlySpan<ushort> Masks => MemoryMarshal.Cast<byte, ushort>(new ReadOnlySpan<byte>(_data, 32 + PixelsLen * 4, MasksLen * 4));
 
         public AllocColorCellsReply FromBytes(byte[] response) => new AllocColorCellsReply(response);
     }

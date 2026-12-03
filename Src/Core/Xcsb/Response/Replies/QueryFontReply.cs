@@ -31,7 +31,7 @@ public struct QueryFontReply : IXReply<QueryFontReply, QueryFontResponse>
     public ushort MaxCharOrByte2 => Unsafe.As<byte, ushort>(ref _data[42]);
     public ushort DefaultChar => Unsafe.As<byte, ushort>(ref _data[44]);
     private ushort PropertiesLen => Unsafe.As<byte, ushort>(ref _data[46]);
-    public byte DrawDirection => _data[48];
+    public FontDraw DrawDirection => (FontDraw)_data[48];
     public byte MinByte1 => _data[49];
     public byte MaxByte1 => _data[50];
     public bool AllCharsExist => _data[51] != 0;
