@@ -8,33 +8,25 @@ using Xcsb.Models;
 
 namespace Xcsb.Extension.XInput.Response.Replies;
 
-public struct XiListPropertiesReply: IXReply<XiListPropertiesReply, XiListPropertiesResponse>
+[StructLayout(LayoutKind.Sequential, Pack = 1)]
+public readonly struct XiListPropertiesReply : IXReply<XiListPropertiesReply, XiListPropertiesResponse>
 {
-    public readonly ResponseType Reply;
-    public readonly ushort Sequence;
-    public readonly ATOM[] Properties;
+    private readonly byte[] _data;
 
-    internal XiListPropertiesReply(Span<byte> result)
+    private XiListPropertiesReply(byte[] data)
     {
-        ref readonly var response = ref result.AsStruct<XiListPropertiesResponse>();
-        Reply = response.ResponseHeader.Reply;
-        Sequence = response.ResponseHeader.Sequence;
-        if (response.NumProperties == 0)
-            Properties = Array.Empty<ATOM>();
-        else
-        {
-            var responseSize = Unsafe.SizeOf<XiListPropertiesResponse>();
-            Properties = MemoryMarshal.Cast<byte, ATOM>(result[responseSize..]).ToArray();
-        }
+        if (data is null) throw new ArgumentNullException(nameof(data));
+        if (data.Length < 32)
+            throw new ArgumentException("Buffer too small for XiListPropertiesReply.", nameof(data));
+        _data = data;
     }
 
-    public bool Verify(in ushort sequence)
-    {
-        throw new NotImplementedException();
-    }
+    public ResponseType ResponseType => (ResponseType)_data[0];
+    public ushort Sequence => Unsafe.As<byte, ushort>(ref _data[2]);
+    public uint Length => Unsafe.As<byte, uint>(ref _data[4]);
+    public int ByteSize => checked(32 + (int)Length * 4);
+    public ushort NumProperties => Unsafe.As<byte, ushort>(ref _data[8]);
+    public ReadOnlySpan<ATOM> Properties => MemoryMarshal.Cast<byte, ATOM>(new ReadOnlySpan<byte>(_data, 32, NumProperties * 4));
 
-    public XiListPropertiesReply FromBytes(byte[] response)
-    {
-        return new XiListPropertiesReply(response);
-    }
+    public XiListPropertiesReply FromBytes(byte[] response) => new XiListPropertiesReply(response);
 }

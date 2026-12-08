@@ -7,36 +7,26 @@ using Xcsb.Extension.XInput.Models;
 
 namespace Xcsb.Extension.XInput.Response.Replies;
 
-public struct GetDeviceKeyMappingReply : IXReply<GetDeviceKeyMappingReply, GetDeviceKeyMappingResponse>
+[StructLayout(LayoutKind.Sequential, Pack = 1)]
+public readonly struct GetDeviceKeyMappingReply : IXReply<GetDeviceKeyMappingReply, GetDeviceKeyMappingResponse>
 {
-    public readonly ResponseType Reply;
-    public readonly ushort Sequence;
-    public readonly byte ReplyType;
-    public readonly uint[] Keysyms;
+    private readonly byte[] _data;
 
-    internal GetDeviceKeyMappingReply(Span<byte> result)
+    private GetDeviceKeyMappingReply(byte[] data)
     {
-        ref readonly var response = ref result.AsStruct<GetDeviceKeyMappingResponse>();
-        Reply = response.ResponseHeader.Reply;
-        Sequence = response.ResponseHeader.Sequence;
-        ReplyType = response.ResponseHeader.GetValue();
-        
-        if (response.Length == 0)
-            Keysyms = Array.Empty<uint>();
-        else
-        {
-            var requestLength = Unsafe.SizeOf<GetDeviceKeyMappingResponse>();
-            Keysyms = MemoryMarshal.Cast<byte, uint>(result[requestLength..]).ToArray();
-        }
+        if (data is null) throw new ArgumentNullException(nameof(data));
+        if (data.Length < 32)
+            throw new ArgumentException("Buffer too small for GetDeviceKeyMappingReply.", nameof(data));
+        _data = data;
     }
 
-    public bool Verify(in ushort sequence)
-    {
-        throw new NotImplementedException();
-    }
+    public ResponseType ResponseType => (ResponseType)_data[0];
+    public ushort Sequence => Unsafe.As<byte, ushort>(ref _data[2]);
+    public uint Length => Unsafe.As<byte, uint>(ref _data[4]);
+    public int ByteSize => checked(32 + (int)Length * 4);
+    public byte XiReplyType => _data[1];
+    public byte KeysymsPerKeycode => _data[8];
+    public ReadOnlySpan<uint> Keysyms => MemoryMarshal.Cast<byte, uint>(new ReadOnlySpan<byte>(_data, 32, ((int)Length) * 4));
 
-    public GetDeviceKeyMappingReply FromBytes(byte[] response)
-    {
-        return new GetDeviceKeyMappingReply(response);
-    }
+    public GetDeviceKeyMappingReply FromBytes(byte[] response) => new GetDeviceKeyMappingReply(response);
 }

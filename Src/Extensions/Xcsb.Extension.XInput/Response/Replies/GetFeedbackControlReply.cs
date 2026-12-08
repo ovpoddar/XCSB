@@ -1,36 +1,31 @@
 using System;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using Xcsb.Connection.Helpers;
 using Xcsb.Connection.Response.Contract;
 using Xcsb.Extension.XInput.Models;
+using Xcsb.Extension.XInput.Response.Replies;
 
-namespace Xcsb.Extension.XInput.Response.Replies;
-
-public struct GetFeedbackControlReply  : IXReply<GetFeedbackControlReply, GetFeedbackControlResponse>
+[StructLayout(LayoutKind.Sequential, Pack = 1)]
+public readonly struct GetFeedbackControlReply : IXReply<GetFeedbackControlReply, GetFeedbackControlResponse>
 {
-    public readonly ResponseType Reply;
-    public readonly ushort Sequence;
-    public readonly byte ReplyType;
-    public FeedbackState Feedbacks;
+    private readonly byte[] _data;
 
-    internal GetFeedbackControlReply(Span<byte> result)
+    private GetFeedbackControlReply(byte[] data)
     {
-        ref readonly var response = ref result.AsStruct<GetFeedbackControlResponse>();
-        Reply = response.ResponseHeader.Reply;
-        Sequence = response.ResponseHeader.Sequence;
-        ReplyType = response.ResponseHeader.GetValue();
-        
-        var responseLength = Unsafe.SizeOf<GetFeedbackControlResponse>();
-        Feedbacks = new FeedbackState(result[responseLength..]);
+        if (data is null) throw new ArgumentNullException(nameof(data));
+        if (data.Length < 32)
+            throw new ArgumentException("Buffer too small for GetFeedbackControlReply.", nameof(data));
+        _data = data;
     }
 
-    public bool Verify(in ushort sequence)
-    {
-        throw new NotImplementedException();
-    }
+    public ResponseType ResponseType => (ResponseType)_data[0];
+    public ushort Sequence => Unsafe.As<byte, ushort>(ref _data[2]);
+    public uint Length => Unsafe.As<byte, uint>(ref _data[4]);
+    public int ByteSize => checked(32 + (int)Length * 4);
+    public byte XiReplyType => _data[1];
+    public ushort NumFeedbacks => Unsafe.As<byte, ushort>(ref _data[8]);
+    public FeedbackState Feedbacks =>  Unsafe.As<byte, FeedbackState>(ref _data[32]);
 
-    public GetFeedbackControlReply FromBytes(byte[] response)
-    {
-        return new GetFeedbackControlReply(response);
-    }
+    public GetFeedbackControlReply FromBytes(byte[] response) => new GetFeedbackControlReply(response);
 }

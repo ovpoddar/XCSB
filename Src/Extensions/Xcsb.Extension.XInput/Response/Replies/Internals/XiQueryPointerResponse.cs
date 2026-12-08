@@ -7,9 +7,9 @@ using Xcsb.Extension.XInput.Models;
 
 namespace Xcsb.Extension.XInput.Response.Replies;
 
-[StructLayout(LayoutKind.Sequential, Pack = 1, Size = 32)]
+[StructLayout(LayoutKind.Sequential, Pack = 1)]
 [method: MethodImpl(MethodImplOptions.AggressiveInlining)]
-internal readonly struct XiQueryPointerResponse: IVerify
+internal readonly struct XiQueryPointerResponse : IVerify
 {
     public readonly ResponseHeader<ResponseType, byte> ResponseHeader;
     public readonly uint Length;
@@ -22,12 +22,12 @@ internal readonly struct XiQueryPointerResponse: IVerify
     public readonly byte SameScreen;
     public readonly byte Pad1;
     public readonly ushort ButtonsLen;
-    // public readonly xcb_input_modifier_info_t Mods;
-    // public readonly xcb_input_group_info_t Group;
+    public readonly ModifierInfo Mods;
+    public readonly GroupInfo Group;
 
     public bool Verify(in ushort sequence)
     {
-        return  ResponseHeader.Verify(sequence) && ResponseHeader.Reply == ResponseType.Reply;
+        return ResponseHeader.Verify(sequence) && ResponseHeader.Reply == ResponseType.Reply;
     }
 
     public XiQueryPointerResponse FromBytes(byte[] response)

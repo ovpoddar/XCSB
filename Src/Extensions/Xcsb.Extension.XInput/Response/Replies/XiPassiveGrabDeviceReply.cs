@@ -8,33 +8,27 @@ using Xcsb.Models;
 
 namespace Xcsb.Extension.XInput.Response.Replies;
 
-public struct XiPassiveGrabDeviceReply: IXReply<XiPassiveGrabDeviceReply, XiPassiveGrabDeviceResponse>
+[StructLayout(LayoutKind.Sequential, Pack = 1)]
+public readonly struct XiPassiveGrabDeviceReply : IXReply<XiPassiveGrabDeviceReply, XiPassiveGrabDeviceResponse>
 {
-    public readonly ResponseType Reply;
-    public readonly ushort Sequence;
-    public GrabModifierInfo[] Modifier;
+    private readonly byte[] _data;
 
-    public XiPassiveGrabDeviceReply(Span<byte> result)
+    private XiPassiveGrabDeviceReply(byte[] data)
     {
-        ref readonly var response = ref result.AsStruct<XiPassiveGrabDeviceResponse>();
-        Reply = response.ResponseHeader.Reply;
-        Sequence = response.ResponseHeader.Sequence;
-        if (response.NumModifiers == 0)
-            Modifier = Array.Empty<GrabModifierInfo>();
-        else
-        {
-            var responseSize = Unsafe.SizeOf<XiPassiveGrabDeviceResponse>();
-            Modifier = MemoryMarshal.Cast<byte, GrabModifierInfo>(result[responseSize..]).ToArray();
-        }
+        if (data is null) throw new ArgumentNullException(nameof(data));
+        if (data.Length < 32)
+            throw new ArgumentException("Buffer too small for XiPassiveGrabDeviceReply.", nameof(data));
+        _data = data;
     }
 
-    public bool Verify(in ushort sequence)
-    {
-        throw new NotImplementedException();
-    }
+    public ResponseType ResponseType => (ResponseType)_data[0];
+    public ushort Sequence => Unsafe.As<byte, ushort>(ref _data[2]);
+    public uint Length => Unsafe.As<byte, uint>(ref _data[4]);
+    public int ByteSize => checked(32 + (int)Length * 4);
+    public ushort NumModifiers => Unsafe.As<byte, ushort>(ref _data[8]);
 
-    public XiPassiveGrabDeviceReply FromBytes(byte[] response)
-    {
-        return new XiPassiveGrabDeviceReply(response);
-    }
+    public ReadOnlySpan<GrabModifierInfo> Modifier =>
+        MemoryMarshal.Cast<byte, GrabModifierInfo>(new ReadOnlySpan<byte>(_data, 32, NumModifiers * 8));
+
+    public XiPassiveGrabDeviceReply FromBytes(byte[] response) => new XiPassiveGrabDeviceReply(response);
 }

@@ -7,47 +7,34 @@ using Xcsb.Extension.XInput.Models;
 
 namespace Xcsb.Extension.XInput.Response.Replies;
 
-public struct XiQueryPointerReply  : IXReply<XiQueryPointerReply, XiQueryPointerResponse>
+[StructLayout(LayoutKind.Sequential, Pack = 1)]
+public readonly struct XiQueryPointerReply : IXReply<XiQueryPointerReply, XiQueryPointerResponse>
 {
-    public readonly ResponseType Reply;
-    public readonly ushort Sequence;
-    public readonly uint Root;
-    public readonly uint Child;
-    public readonly int RootX;
-    public readonly int RootY;
-    public readonly int WindowX;
-    public readonly int WindowY;
-    public readonly bool SameScreen;
-    public readonly int[] Buttons;
+    private readonly byte[] _data;
 
-    internal XiQueryPointerReply(Span<byte> result)
+    private XiQueryPointerReply(byte[] data)
     {
-        ref readonly var response = ref result.AsStruct<XiQueryPointerResponse>();
-        Reply = response.ResponseHeader.Reply;
-        Sequence = response.ResponseHeader.Sequence;
-        Root = response.Root;
-        Child = response.Child;
-        RootX = response.RootX;
-        RootY = response.RootY;
-        WindowX = response.WinX;
-        WindowY = response.WinY;
-        SameScreen = response.SameScreen == 1;
-        if (response.ButtonsLen == 0)
-            Buttons = Array.Empty<int>();
-        else
-        {
-            var responseLength = Unsafe.SizeOf<XiQueryPointerResponse>();
-            Buttons = MemoryMarshal.Cast<byte, int>(result[responseLength..]).ToArray();
-        }
+        if (data is null) throw new ArgumentNullException(nameof(data));
+        if (data.Length < 56)
+            throw new ArgumentException("Buffer too small for XiQueryPointerReply.", nameof(data));
+        _data = data;
     }
 
-    public bool Verify(in ushort sequence)
-    {
-        throw new NotImplementedException();
-    }
+    public ResponseType ResponseType => (ResponseType)_data[0];
+    public ushort Sequence => Unsafe.As<byte, ushort>(ref _data[2]);
+    public uint Length => Unsafe.As<byte, uint>(ref _data[4]);
+    public int ByteSize => checked(32 + (int)Length * 4);
+    public uint Root => Unsafe.As<byte, uint>(ref _data[8]);
+    public uint Child => Unsafe.As<byte, uint>(ref _data[12]);
+    public int RootX => Unsafe.As<byte, int>(ref _data[16]);
+    public int RootY => Unsafe.As<byte, int>(ref _data[20]);
+    public int WinX => Unsafe.As<byte, int>(ref _data[24]);
+    public int WinY => Unsafe.As<byte, int>(ref _data[28]);
+    public bool SameScreen => _data[32] != 0;
+    private ushort ButtonsLen => Unsafe.As<byte, ushort>(ref _data[34]);
+    public ModifierInfo Mods => Unsafe.As<byte, ModifierInfo>(ref _data[36]);
+    public GroupInfo Group => Unsafe.As<byte, GroupInfo>(ref _data[52]);
+    public ReadOnlySpan<uint> Buttons => MemoryMarshal.Cast<byte, uint>(new ReadOnlySpan<byte>(_data, 56, ButtonsLen * 4));
 
-    public XiQueryPointerReply FromBytes(byte[] response)
-    {
-        return new XiQueryPointerReply(response);
-    }
+    public XiQueryPointerReply FromBytes(byte[] response) => new XiQueryPointerReply(response);
 }

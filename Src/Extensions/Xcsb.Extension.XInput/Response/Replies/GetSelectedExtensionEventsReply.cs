@@ -7,47 +7,29 @@ using Xcsb.Extension.XInput.Models;
 
 namespace Xcsb.Extension.XInput.Response.Replies;
 
-public struct GetSelectedExtensionEventsReply: IXReply<GetSelectedExtensionEventsReply, GetSelectedExtensionEventsResponse>
+
+[StructLayout(LayoutKind.Sequential, Pack = 1)]
+public readonly struct GetSelectedExtensionEventsReply : IXReply<GetSelectedExtensionEventsReply, GetSelectedExtensionEventsResponse>
 {
-    public readonly ResponseType Reply;
-    public readonly ushort Sequence;
-    public readonly byte ReplyType;
-    public readonly uint[] ThisClasses;
-    public readonly uint[] AllClasses;
+    private readonly byte[] _data;
 
-    internal GetSelectedExtensionEventsReply(Span<byte> result)
+    private GetSelectedExtensionEventsReply(byte[] data)
     {
-        ref readonly var response = ref result.AsStruct<GetSelectedExtensionEventsResponse>();
-        Reply = response.ResponseHeader.Reply;
-        Sequence = response.ResponseHeader.Sequence;
-        ReplyType = response.ResponseHeader.GetValue();
-
-        var responseLength = Unsafe.SizeOf<GetSelectedExtensionEventsResponse>();
-        if (response.NumThisClasses == 0)
-            ThisClasses = Array.Empty<uint>();
-        else
-        {
-            var classSize = response.NumThisClasses * Unsafe.SizeOf<uint>();
-            ThisClasses = MemoryMarshal.Cast<byte, uint>(result[responseLength..classSize]).ToArray();
-            responseLength += classSize;
-        }
-
-        if (response.NumAllClasses == 0)
-            AllClasses = Array.Empty<uint>();
-        else
-        {
-            var classSize = response.NumAllClasses * Unsafe.SizeOf<uint>();
-            AllClasses = MemoryMarshal.Cast<byte, uint>(result[responseLength..classSize]).ToArray();
-        }
+        if (data is null) throw new ArgumentNullException(nameof(data));
+        if (data.Length < 32)
+            throw new ArgumentException("Buffer too small for GetSelectedExtensionEventsReply.", nameof(data));
+        _data = data;
     }
 
-    public bool Verify(in ushort sequence)
-    {
-        throw new NotImplementedException();
-    }
+    public ResponseType ResponseType => (ResponseType)_data[0];
+    public ushort Sequence => Unsafe.As<byte, ushort>(ref _data[2]);
+    public uint Length => Unsafe.As<byte, uint>(ref _data[4]);
+    public int ByteSize => checked(32 + (int)Length * 4);
+    public byte XiReplyType => _data[1];
+    public ushort NumThisClasses => Unsafe.As<byte, ushort>(ref _data[8]);
+    public ushort NumAllClasses => Unsafe.As<byte, ushort>(ref _data[10]);
+    public ReadOnlySpan<uint> ThisClasses => MemoryMarshal.Cast<byte, uint>(new ReadOnlySpan<byte>(_data, 32, ((int)NumThisClasses) * 4));
+    public ReadOnlySpan<uint> AllClasses => MemoryMarshal.Cast<byte, uint>(new ReadOnlySpan<byte>(_data, 32 + ((int)NumThisClasses) * 4, ((int)NumAllClasses) * 4));
 
-    public GetSelectedExtensionEventsReply FromBytes(byte[] response)
-    {
-        return new GetSelectedExtensionEventsReply(response);
-    }
+    public GetSelectedExtensionEventsReply FromBytes(byte[] response) => new GetSelectedExtensionEventsReply(response);
 }

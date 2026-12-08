@@ -8,33 +8,26 @@ using Xcsb.Models;
 
 namespace Xcsb.Extension.XInput.Response.Replies;
 
-public struct ListDevicePropertiesReply : IXReply<ListDevicePropertiesReply, ListDevicePropertiesResponse>
+[StructLayout(LayoutKind.Sequential, Pack = 1)]
+public readonly struct ListDevicePropertiesReply : IXReply<ListDevicePropertiesReply, ListDevicePropertiesResponse>
 {
-    public readonly ResponseType Reply;
-    public readonly ushort Sequence;
-    public ATOM[] Atoms;
+    private readonly byte[] _data;
 
-    internal ListDevicePropertiesReply(Span<byte> result)
+    private ListDevicePropertiesReply(byte[] data)
     {
-        ref readonly var response = ref result.AsStruct<ListDevicePropertiesResponse>();
-        Reply = response.ResponseHeader.Reply;
-        Sequence = response.ResponseHeader.Sequence;
-        if (response.NumAtoms == 0)
-            Atoms = Array.Empty<ATOM>();
-        else
-        {
-            var responseSize = Unsafe.SizeOf<ListDevicePropertiesResponse>();
-            Atoms = MemoryMarshal.Cast<byte, ATOM>(result[responseSize..]).ToArray();
-        }
+        if (data is null) throw new ArgumentNullException(nameof(data));
+        if (data.Length < 32)
+            throw new ArgumentException("Buffer too small for ListDevicePropertiesReply.", nameof(data));
+        _data = data;
     }
 
-    public bool Verify(in ushort sequence)
-    {
-        throw new NotImplementedException();
-    }
+    public ResponseType ResponseType => (ResponseType)_data[0];
+    public ushort Sequence => Unsafe.As<byte, ushort>(ref _data[2]);
+    public uint Length => Unsafe.As<byte, uint>(ref _data[4]);
+    public int ByteSize => checked(32 + (int)Length * 4);
+    public byte XiReplyType => _data[1];
+    public ushort NumAtoms => Unsafe.As<byte, ushort>(ref _data[8]);
+    public ReadOnlySpan<ATOM> Atoms => MemoryMarshal.Cast<byte, ATOM>(new ReadOnlySpan<byte>(_data, 32, ((int)NumAtoms) * 4));
 
-    public ListDevicePropertiesReply FromBytes(byte[] response)
-    {
-        return new ListDevicePropertiesReply(response);
-    }
+    public ListDevicePropertiesReply FromBytes(byte[] response) => new ListDevicePropertiesReply(response);
 }
