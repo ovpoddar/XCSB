@@ -947,7 +947,7 @@ abstract class Message
         MarkEnd();
 
         MinSize = Math.Max(32, fixedEnd);
-        List<string> header = ["public byte ResponseType => _data[0];"];
+        List<string> header = ["public ResponseType ResponseType => (ResponseType)_data[0];"];
         AddHeader(header);
         Header = [.. header];
         Properties = [.. properties];
@@ -1099,7 +1099,7 @@ sealed class Reply : Message
         lines.Add("public ushort Sequence => Unsafe.As<byte, ushort>(ref _data[2]);");
         lines.Add("public uint Length => Unsafe.As<byte, uint>(ref _data[4]);");
         lines.Add("public int ByteSize => checked(32 + (int)Length * 4);");
-        lines.Add("public bool Verify(in ushort sequence) => ResponseType == 1 && Sequence == sequence;");
+        lines.Add("public bool Verify(in ushort sequence) => ResponseType == ResponseType.Reply && Sequence == sequence;");
     }
 
     protected override string? Intrinsic(string field) => field == "length" ? "(int)Length" : null;

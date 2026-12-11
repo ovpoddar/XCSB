@@ -8,7 +8,7 @@ internal static class DeclarationAttributeCode
 {
     public const string Type = "Declaration";
     public const string AttributeName = $"Xcsb.Generators.{Type}Attribute";
-    public const string FileName = $"Xcsb.Generators.{Type}.cs";
+    public const string FileName = $"Xcsb.Generators.{Type}.g.cs";
 
     public static readonly SourceText Context =
         SourceText.From(SourceToString.GetSource(typeof(DeclarationKind), typeof(DeclarationAttribute)), Encoding.UTF8);

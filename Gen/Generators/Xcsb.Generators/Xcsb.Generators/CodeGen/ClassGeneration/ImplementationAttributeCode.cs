@@ -7,7 +7,7 @@ internal static class ImplementationAttributeCode
 {
     public const string Type = "Implementation";
     public const string AttributeName = $"Xcsb.Generators.{Type}Attribute";
-    public const string FileName = $"Xcsb.Generators.{Type}.cs";
+    public const string FileName = $"Xcsb.Generators.{Type}.g.cs";
     
     public static readonly SourceText Context =
         SourceText.From(SourceToString.GetSource(typeof(ImplementationKind), typeof(ImplementationAttribute)), Encoding.UTF8);
