@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using Xcsb.Connection.Helpers;
 using Xcsb.Connection.Response.Contract;
 using Xcsb.Extension.XInput.Models;
@@ -25,11 +26,6 @@ public struct QueryDeviceStateReply : IXReply<QueryDeviceStateReply, QueryDevice
             var responseLength = Unsafe.SizeOf<QueryDeviceStateResponse>();
             Keys = result[responseLength..].ToArray();
         }
-    }
-
-    public bool Verify(in ushort sequence)
-    {
-        throw new NotImplementedException();
     }
 
     public QueryDeviceStateReply FromBytes(byte[] response)
