@@ -22,7 +22,7 @@ interface IItem1
 interface IItem2
 {
     int GetInt();
-    Dispo<foo> GetFoo();
+    Dispo<Foo> GetFoo();
 }
 
 [Implementation(ImplementationKind.Checked | ImplementationKind.Unchecked | ImplementationKind.Base, typeof(IItem1))]
@@ -35,11 +35,11 @@ partial class Item1 : IItem1
     
     private int GetIntOverride() => default;
     
-    private Dispo<foo> GetFooOverride() => default;
+    private Dispo<Foo> GetFooOverride() => default;
     
     private ValueTask<int> GetIntOverrideAsync() => default;
 
-    private ValueTask<Dispo<foo>> GetFooOverrideAsync() => default;
+    private ValueTask<Dispo<Foo>> GetFooOverrideAsync() => default;
 }
 
 class Requiremnt
@@ -49,7 +49,7 @@ class Requiremnt
     }
 }
 
-struct foo : ICloneable, IAsyncResult
+struct Foo : ICloneable, IAsyncResult
 {
     public object? AsyncState { get; }
     public WaitHandle AsyncWaitHandle { get; }
@@ -61,7 +61,19 @@ struct foo : ICloneable, IAsyncResult
     }
 }
 
-struct Dispo<T>
+internal struct Dispo<T>
 {
     
+}
+
+
+[BinaryItem]
+public readonly
+#if NET9_0_OR_GREATER
+    ref
+#endif
+    partial struct DeviceTimeCoord
+{
+    [BinaryField(0)] public partial uint Time { get; }
+    [BinaryPayload] public partial ReadOnlySpan<int> Axes { get; }
 }
