@@ -24,6 +24,15 @@ internal static class GeneratorDiagnostics
         DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
+
+    public static readonly DiagnosticDescriptor InvalidUsage = new (
+        id: "XCSBGEN003",
+        title: "Invalid [BinaryItem]",
+        messageFormat: "{0}",
+        category: "Xcsb.Generators.Usage",
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
     internal static IMethodSymbol? FindFirstOffendingMethod(INamedTypeSymbol typeSymbol)
     {
         foreach (var method in typeSymbol.GetMembers().OfType<IMethodSymbol>())
