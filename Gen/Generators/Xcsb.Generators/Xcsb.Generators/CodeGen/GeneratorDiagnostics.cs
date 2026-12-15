@@ -110,7 +110,7 @@ internal static class GeneratorDiagnostics
         props.Sort((a, b) => a.Symbol.Locations[0].SourceSpan.Start.CompareTo(b.Symbol.Locations[0].SourceSpan.Start));
 
         var raw = new List<(IPropertySymbol Symbol, int Size, int Explicit)>(props.Count);
-        IPropertySymbol? payload = null; // item3
+        IPropertySymbol? payload = null;
 
         foreach (var (p, fieldAttr, isPayload) in props)
         {

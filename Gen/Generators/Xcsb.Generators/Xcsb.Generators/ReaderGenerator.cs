@@ -110,10 +110,10 @@ public sealed class ReaderGenerator : IIncrementalGenerator
 
         context.RegisterSourceOutput(provider, (context, result) =>
         {
-            var diagnosis = GeneratorDiagnostics.FindOffendingPart(result.type, result.syntax);
-            if (diagnosis.Any())
+            var diagnostics = GeneratorDiagnostics.FindOffendingPart(result.type, result.syntax);
+            if (diagnostics.Any())
             {
-                foreach (var diagnostic in diagnosis)
+                foreach (var diagnostic in diagnostics)
                     context.ReportDiagnostic(diagnostic);
                 return;
             }
