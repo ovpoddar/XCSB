@@ -1,14 +1,17 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Xcsb.Generators.CodeGen.ViewerGeneration;
 
 internal static class ViewerCodeGenerator
 {
-    internal static StringBuilder Generate(INamedTypeSymbol type, List<(string Name, string Type, int Size, int Offset,
-        string Access)> fields, IPropertySymbol? payload, string payloadElem, int header)
+    internal static StringBuilder Generate(INamedTypeSymbol type, StructDeclarationSyntax syntax)
     {
+        (int header, string payloadElem, IPropertySymbol? payload, List<(string Name, string Type, int Size, int Offset, string Access)> fields) = FindOffendingPart(type, syntax);
         var name = type.Name;
         var ns = type.ContainingNamespace.IsGlobalNamespace ? null : type.ContainingNamespace.ToDisplayString();
         var modern = type.IsRefLikeType;
@@ -63,8 +66,75 @@ internal static class ViewerCodeGenerator
         if (ns != null) sb.AppendLine("}");
         return sb;
     }
-    
-    
+
+    internal static (int Header, string PayloadElem, IPropertySymbol? Payload, List<(string Name, string Type, int Size, int Offset, string Access)> Fields) FindOffendingPart(INamedTypeSymbol type, StructDeclarationSyntax syntax)
+    {
+        var members = type.GetMembers();
+        var props = new List<(IPropertySymbol Symbol, AttributeData? Field, bool IsPayload)>(members.Length);
+
+        foreach (var m in members)
+        {
+            if (m is not IPropertySymbol { Locations.Length: > 0 } p) continue;
+
+            AttributeData? fieldAttr = null;
+            var isPayload = false;
+
+            foreach (var a in p.GetAttributes())
+            {
+                if (IsBinaryAttribute(a, "BinaryFieldAttribute")) fieldAttr = a;
+                else if (IsBinaryAttribute(a, "BinaryPayloadAttribute")) isPayload = true;
+            }
+
+            if (fieldAttr != null || isPayload)
+                props.Add((p, fieldAttr, isPayload));
+        }
+
+        props.Sort((a, b) => a.Symbol.Locations[0].SourceSpan.Start.CompareTo(b.Symbol.Locations[0].SourceSpan.Start));
+
+        var raw = new List<(IPropertySymbol Symbol, int Size, int Explicit)>(props.Count);
+        IPropertySymbol? payload = null;
+        var payloadElem = "";
+
+        foreach (var (p, fieldAttr, isPayload) in props)
+        {
+            if (fieldAttr != null)
+            {
+                var size = SizeOf(p.Type);
+
+                var offset = -1;
+                if (fieldAttr.ConstructorArguments.Length == 1 &&
+                    fieldAttr.ConstructorArguments[0].Value is int eo)
+                {
+                    offset = eo;
+                }
+
+                raw.Add((p, size, offset));
+            }
+            else if (isPayload)
+            {
+                if (p.Type is INamedTypeSymbol { Name: "ReadOnlySpan", TypeArguments.Length: 1 } rs)
+                {
+                    payload = p;
+                    payloadElem = rs.TypeArguments[0].ToDisplayString();
+                }
+            }
+        }
+
+        var isExplicit = raw.Exists(f => f.Explicit >= 0);
+        var fields = new List<(string Name, string Type, int Size, int Offset, string Access)>(raw.Count);
+        var header = 0;
+
+        foreach (var (p, size, explicitOffset) in raw)
+        {
+            var off = isExplicit ? explicitOffset : header;
+            header = Math.Max(header, off + size);
+
+            fields.Add((p.Name, p.Type.ToDisplayString(), size, off, Access(p.DeclaredAccessibility)));
+        }
+
+        return (header, payloadElem, payload, fields);
+    }
+
     private static string Access(Accessibility a) => a switch
     {
         Accessibility.Public => "public",
@@ -75,4 +145,19 @@ internal static class ViewerCodeGenerator
         Accessibility.ProtectedAndInternal => "private protected",
         _ => "internal",
     };
+
+    private static bool IsBinaryAttribute(AttributeData a, string name) =>
+        a.AttributeClass is { } c &&
+        c.Name == name &&
+        c.ContainingNamespace.ToDisplayString() == "Xcsb.Generators";
+
+    private static int SizeOf(ITypeSymbol t) => t.SpecialType switch
+    {
+        SpecialType.System_Byte or SpecialType.System_SByte => 1,
+        SpecialType.System_Int16 or SpecialType.System_UInt16 => 2,
+        SpecialType.System_Int32 or SpecialType.System_UInt32 or SpecialType.System_Single => 4,
+        SpecialType.System_Int64 or SpecialType.System_UInt64 or SpecialType.System_Double => 8,
+        _ => 0,
+    };
+
 }

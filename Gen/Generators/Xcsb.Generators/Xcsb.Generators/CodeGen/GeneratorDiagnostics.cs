@@ -74,6 +74,7 @@ internal static class GeneratorDiagnostics
         var soft = new List<Diagnostic>();
         var members = type.GetMembers();
         var props = new List<(IPropertySymbol Symbol, AttributeData? Field, bool IsPayload)>(members.Length);
+
         foreach (var m in members)
         {
             if (m is IFieldSymbol
@@ -90,6 +91,7 @@ internal static class GeneratorDiagnostics
 
             AttributeData? fieldAttr = null;
             var isPayload = false;
+
             foreach (var a in p.GetAttributes())
             {
                 if (IsBinaryAttribute(a, "BinaryFieldAttribute")) fieldAttr = a;
@@ -108,8 +110,8 @@ internal static class GeneratorDiagnostics
         props.Sort((a, b) => a.Symbol.Locations[0].SourceSpan.Start.CompareTo(b.Symbol.Locations[0].SourceSpan.Start));
 
         var raw = new List<(IPropertySymbol Symbol, int Size, int Explicit)>(props.Count);
-        IPropertySymbol? payload = null; //item3
-        var payloadElem = ""; // item2
+        IPropertySymbol? payload = null; // item3
+
         foreach (var (p, fieldAttr, isPayload) in props)
         {
             if (fieldAttr != null)
@@ -151,7 +153,6 @@ internal static class GeneratorDiagnostics
                 }
 
                 payload = p;
-                payloadElem = rs.TypeArguments[0].ToDisplayString();
             }
         }
 
@@ -161,40 +162,27 @@ internal static class GeneratorDiagnostics
             return [Diagnostic.Create(GeneratorDiagnostics.InvalidUsage, loc, $"{type.Name}: no [BinaryField]/[BinaryPayload] members.")];
         }
 
-        var isExplicit = raw.Exists(f => f.Explicit >= 0);
-        var fields = new List<(string Name, string Type, int Size, int Offset, string Access)>(raw.Count); // item4
-        var header = 0; //item1
-        foreach (var (p, size, explicitOffset) in raw)
+        if (raw.Exists(f => f.Explicit >= 0))
         {
-            if (isExplicit && explicitOffset < 0)
+            foreach (var (p, _, explicitOffset) in raw)
             {
-                var loc = p.Locations.FirstOrDefault(x => x.IsInSource) ?? Location.None;
-                return [Diagnostic.Create(GeneratorDiagnostics.InvalidUsage, loc, $"{type.Name}: '{p.Name}' needs [BinaryField(offset)]: either all fields give an offset or none do.")];
+                if (explicitOffset < 0)
+                {
+                    var loc = p.Locations.FirstOrDefault(x => x.IsInSource) ?? Location.None;
+                    return [Diagnostic.Create(GeneratorDiagnostics.InvalidUsage, loc, $"{type.Name}: '{p.Name}' needs [BinaryField(offset)]: either all fields give an offset or none do.")];
+                }
             }
-
-            var off = isExplicit ? explicitOffset : header;
-            header = Math.Max(header, off + size);
-            fields.Add((p.Name, p.Type.ToDisplayString(), size, off, Access(p.DeclaredAccessibility)));
         }
 
         return [.. soft];
     }
 
+
+
     private static bool IsBinaryAttribute(AttributeData a, string name) =>
         a.AttributeClass is { } c &&
         c.Name == name &&
         c.ContainingNamespace.ToDisplayString() == "Xcsb.Generators";
-
-    private static string Access(Accessibility a) => a switch
-    {
-        Accessibility.Public => "public",
-        Accessibility.Internal => "internal",
-        Accessibility.Private => "private",
-        Accessibility.Protected => "protected",
-        Accessibility.ProtectedOrInternal => "protected internal",
-        Accessibility.ProtectedAndInternal => "private protected",
-        _ => "internal",
-    };
 
     private static int SizeOf(ITypeSymbol t) => t.SpecialType switch
     {
