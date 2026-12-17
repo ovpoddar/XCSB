@@ -118,7 +118,7 @@ public sealed class ReaderGenerator : IIncrementalGenerator
                 return;
             }
 
-            context.AddSource($"{result.type.Name}.BinaryItem.g.cs", ViewerCodeGenerator.Generate(result.type, result.syntax).ToString());
+            context.AddSource($"{result.type.Name}.BinaryItem.g.cs", ViewerCodeGenerator.Generate(result.type).ToString());
         });
     }
 }
