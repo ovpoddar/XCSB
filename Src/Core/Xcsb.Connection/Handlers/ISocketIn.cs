@@ -15,7 +15,7 @@ internal interface ISocketIn
     ConcurrentQueue<(byte[], MappingDetails)> BufferEvents { get; }
 
     ReplyBufferDirectory<(byte[], MappingDetails)> ReplyBuffer { get; }
-    byte[] ComputeResponse(byte[] buffer);
+    void ComputeResponse(byte[] buffer, MappingDetails responseType);
     ValueTask<byte[]> ComputeResponseAsync(byte[] buffer, CancellationToken token = default);
     byte[] ComposeEvent(byte[] buffer);
     ValueTask<byte[]> ComposeEventAsync(byte[] buffer, CancellationToken token = default);

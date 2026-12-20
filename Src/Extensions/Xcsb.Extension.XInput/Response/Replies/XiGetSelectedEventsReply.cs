@@ -9,11 +9,11 @@ using Xcsb.Generators;
 namespace Xcsb.Extension.XInput.Response.Replies;
 
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
-public readonly struct XIGetSelectedEventsReply : IXReply<XIGetSelectedEventsReply, XIGetSelectedEventsReply>, IVerify
+public readonly struct XiGetSelectedEventsReply: IXReply<XiGetSelectedEventsReply, XiGetSelectedEventsResponse>
 {
     private readonly byte[] _data;
 
-    private XIGetSelectedEventsReply(byte[] data)
+    private XiGetSelectedEventsReply(byte[] data)
     {
         if (data is null) throw new ArgumentNullException(nameof(data));
         if (data.Length < 32)
@@ -47,7 +47,7 @@ public readonly struct XIGetSelectedEventsReply : IXReply<XIGetSelectedEventsRep
         }
     }
 
-    public XIGetSelectedEventsReply FromBytes(byte[] response) => new XIGetSelectedEventsReply(response);
+    public XiGetSelectedEventsReply FromBytes(byte[] response) => new XiGetSelectedEventsReply(response);
 }
 /*
 public struct XiGetSelectedEventsReply: IXReply<XiGetSelectedEventsReply, XiGetSelectedEventsResponse>

@@ -8,7 +8,6 @@ using Xcsb.Extension.XInput.Models;
 namespace Xcsb.Extension.XInput.Response.Replies;
 
 [StructLayout(LayoutKind.Sequential, Pack = 1, Size = 32)]
-[method: MethodImpl(MethodImplOptions.AggressiveInlining)]
 public readonly struct ChangeKeyboardDeviceReply : IXReply<ChangeKeyboardDeviceReply, ChangeKeyboardDeviceReply>, IVerify
 {
     public readonly ResponseHeader<ResponseType, byte> ResponseHeader;
@@ -20,6 +19,7 @@ public readonly struct ChangeKeyboardDeviceReply : IXReply<ChangeKeyboardDeviceR
         return ResponseHeader.Verify(sequence) && ResponseHeader.Reply == ResponseType.Reply;
     }
 
+    [method: MethodImpl(MethodImplOptions.AggressiveInlining)]
     public ChangeKeyboardDeviceReply FromBytes(byte[] response)
     {
         return response.AsSpan().ToStruct<ChangeKeyboardDeviceReply>();

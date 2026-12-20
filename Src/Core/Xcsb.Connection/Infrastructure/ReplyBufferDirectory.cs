@@ -14,7 +14,7 @@ public class ReplyBufferDirectory<TValue>
         lenCollect.TryAdd(0, 0);
     }
 
-    public void Add(ushort key, TValue value)
+    public void Add(ushort key, TValue value, bool update)
     {
         if (!lenCollect.TryGetValue(key, out var index))
         {
@@ -23,7 +23,8 @@ public class ReplyBufferDirectory<TValue>
         }
         else
         {
-            lenCollect[key] = ++index;
+            if (update)
+                lenCollect[key] = ++index;
         }
 
         if (!dict.TryGetValue(key, out var inner))

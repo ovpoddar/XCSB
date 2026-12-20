@@ -8,7 +8,6 @@ using Xcsb.Extension.XInput.Models;
 namespace Xcsb.Extension.XInput.Response.Replies;
 
 [StructLayout(LayoutKind.Sequential, Pack = 1, Size = 32)]
-[method: MethodImpl(MethodImplOptions.AggressiveInlining)]
 public readonly struct ChangePointerDeviceReply : IXReply<ChangePointerDeviceReply, ChangePointerDeviceReply>, IVerify
 {
     public readonly ResponseHeader<ResponseType, byte> ResponseHeader;
@@ -17,9 +16,9 @@ public readonly struct ChangePointerDeviceReply : IXReply<ChangePointerDeviceRep
 
     public bool Verify(in ushort sequence)
     {
-        return  ResponseHeader.Verify(sequence) && ResponseHeader.Reply == ResponseType.Reply;
+        return ResponseHeader.Verify(sequence) && ResponseHeader.Reply == ResponseType.Reply;
     }
-
+    [method: MethodImpl(MethodImplOptions.AggressiveInlining)]
     public ChangePointerDeviceReply FromBytes(byte[] response)
     {
         return response.AsSpan().ToStruct<ChangePointerDeviceReply>();
