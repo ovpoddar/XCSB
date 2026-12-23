@@ -65,16 +65,16 @@ for (var i = 0; i < colors.Length; i++)
 foreach (var atom in atoms)
 {
     using var details = x.GetAtomName(atom);
-    Console.WriteLine($"{atom}: {details.Reply.Name}");
+    Console.WriteLine($"{atom}: {details.Reply.Name.ToString()}");
 }
 
 
 for (var i = 0; i < 6; i++)
 {
     var reply = x.GetProperty(false, win, atoms[0], ATOM.String, 0, 32);
-    if (reply.Reply.Data.Length > 0)
+    if (reply.Reply.Value.Length > 0)
     {
-        x.ChangeWindowAttributesUnchecked(win, ValueMask.BackgroundPixel, [(GetNameColor(reply.Reply.Data, screen))]);
+        x.ChangeWindowAttributesUnchecked(win, ValueMask.BackgroundPixel, [(GetNameColor(reply.Reply.Value, screen))]);
         x.ClearAreaUnchecked(false, win, 0, 0, 0, 0);
         reply.Dispose();
     }
@@ -196,7 +196,7 @@ connection.Dispose();
 return 0;
 
 
-uint GetNameColor(Span<byte> name, Screen screen)
+uint GetNameColor(ReadOnlySpan<byte> name, Screen screen)
 {
     if (name.Slice(0, 3).SequenceEqual("Red"u8))
         return 0xFF0000;

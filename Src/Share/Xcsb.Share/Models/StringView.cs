@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Text;
 
 public readonly ref struct StringView
 {
@@ -69,6 +70,16 @@ public readonly ref struct StringView
             _remaining = remaining.Slice(length + 1);
             return true;
         }
+    }
+    
+    public static explicit operator string[] (StringView value)
+    {
+        var result = new string[value._count];
+        for (int i = 0; i < value._count; i++)
+        {
+            result[i] = Encoding.UTF8.GetString(value[i]);
+        }
+        return result;
     }
 
 }

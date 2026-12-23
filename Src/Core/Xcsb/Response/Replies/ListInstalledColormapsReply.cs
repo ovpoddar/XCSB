@@ -23,8 +23,8 @@ public struct ListInstalledColormapsReply : IXReply<ListInstalledColormapsReply,
     public ushort Sequence => Unsafe.As<byte, ushort>(ref _data[2]);
     private uint Length => Unsafe.As<byte, uint>(ref _data[4]);
     public int ByteSize => checked(32 + (int)Length * 4);
-    private ushort CmapsLen => Unsafe.As<byte, ushort>(ref _data[8]);
-    public ReadOnlySpan<uint> Cmaps => MemoryMarshal.Cast<byte, uint>(new ReadOnlySpan<byte>(_data, 32, ((int)CmapsLen) * 4));
+    private ushort ColormapLen => Unsafe.As<byte, ushort>(ref _data[8]);
+    public ReadOnlySpan<uint> Colormap => MemoryMarshal.Cast<byte, uint>(new ReadOnlySpan<byte>(_data, 32, ((int)ColormapLen) * 4));
 
     public ListInstalledColormapsReply FromBytes(byte[] response) => new ListInstalledColormapsReply(response);
 }

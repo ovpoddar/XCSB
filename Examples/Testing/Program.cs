@@ -15,10 +15,9 @@ foreach (var item in items.Reply.Names)
 }
 items.Dispose();
 
-// using var a = input.ChangeDeviceControl(DeviceControl.Enable, 0);
-//
-// Console.WriteLine(a.Reply.Status);
-// a.Dispose();
+using var a = input.ChangeDeviceControl(DeviceControl.Enable, 0);
+Console.WriteLine(a.Reply.Status);
+a.Dispose();
 
 using var b = main.GetPointerMapping();
-Console.WriteLine(b.Reply.Reply);
+Console.WriteLine(b.Reply.Map.Length);

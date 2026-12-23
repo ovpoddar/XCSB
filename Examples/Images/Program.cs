@@ -25,7 +25,7 @@ Console.Write("root properties: ");
 foreach (var atom in rootProprityes.Reply.Atoms)
 {
     var atomName = xcsb.GetAtomName(atom);
-    Console.WriteLine(atomName.Reply.Name);
+    Console.WriteLine(atomName.Reply.Name.ToString());
 }
 
 xcsb.CreateWindowUnchecked(screen.RootDepth.DepthValue,

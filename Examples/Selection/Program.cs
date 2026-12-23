@@ -10,4 +10,4 @@ using var owner = x.GetSelectionOwner(ATOM.Primary);
 Console.WriteLine($"{owner.Reply.Owner} == {root} ");
 
 using var resultListInstalledColormaps = x.ListInstalledColormaps(connection.NewId());
-Console.WriteLine(string.Join(", ", resultListInstalledColormaps.Reply.Colormap));
+Console.WriteLine(string.Join(", ", resultListInstalledColormaps.Reply.Colormap.ToArray()));
