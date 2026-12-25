@@ -203,7 +203,6 @@ internal class SocketIn : ISocketIn
                     BufferEvents.Enqueue((buffer, responseType));
                     break;
                 case XResponseType.Reply:
-                    var key = content.Sequence;
                     await ComputeResponseAsync(buffer, responseType, token: token).ConfigureAwait(false);
                     break;
                 case XResponseType.Event:
@@ -347,7 +346,7 @@ internal class SocketIn : ISocketIn
         _configuration.BufferPool.Return(buffer);
         var totalRead = await ReceivedAsync(combined.AsMemory(32, replySize), token).ConfigureAwait(false);
         Debug.Assert(totalRead == totalSize - 32);
-        ReplyBuffer.Add(key, (buffer, responseType), true);
+        ReplyBuffer.Add(key, (combined, responseType), true);
     }
 
 
@@ -376,7 +375,7 @@ internal class SocketIn : ISocketIn
         _configuration.BufferPool.Return(buffer);
         var totalRead = await ReceivedAsync(combined.AsMemory(32, replySize), token).ConfigureAwait(false);
         Debug.Assert(totalRead == totalSize - 32);
-        return buffer;
+        return combined;
     }
 
 
