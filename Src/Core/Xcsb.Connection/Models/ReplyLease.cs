@@ -29,6 +29,7 @@ public struct ReplyLease<T> : IDisposable where T : struct, IXBaseResponse<T>
         _buffer = null;
         _pool.Return(buffer);
     }
+    public ReadOnlySpan<byte> Raw => _buffer ?? throw new ObjectDisposedException(nameof(ReplyLease));
 }
 
 public struct ReplyLease : IDisposable
