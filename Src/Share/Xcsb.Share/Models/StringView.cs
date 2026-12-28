@@ -25,7 +25,7 @@ public readonly ref struct StringView
             ReadOnlySpan<byte> data = _data;
             int offset = 0;
 
-            for (int i = 0; ; i++)
+            for (int i = 0;; i++)
             {
                 int length = data[offset++];
 
@@ -68,13 +68,25 @@ public readonly ref struct StringView
             if (length >= remaining.Length) // needs 1 + length bytes
                 throw new FormatException("Invalid string length.");
 
+            if (length == 0 && IsAllZero(remaining))
+                return false;
+
             Current = remaining.Slice(1, length);
             _remaining = remaining.Slice(length + 1);
             return true;
         }
+
+        private static bool IsAllZero(ReadOnlySpan<byte> data)
+        {
+#if NET7_0_OR_GREATER
+            return data.IndexOfAnyExcept((byte)0) < 0;
+#else
+            return data.IsEmpty || (data.Slice(1).SequenceEqual(data.Slice(0, data.Length - 1)));
+#endif
+        }
     }
-    
-    public static explicit operator string[] (StringView value) =>
+
+    public static explicit operator string[](StringView value) =>
         value.ToArray();
 
     public string[] ToArray()
@@ -84,6 +96,7 @@ public readonly ref struct StringView
         {
             result[i] = Encoding.UTF8.GetString(this[i]);
         }
+
         return result;
     }
 }
