@@ -32,6 +32,7 @@ public class ReplyBufferDirectory<TValue>
             inner = new ConcurrentDictionary<uint, TValue>();
             dict[key] = inner;
         }
+
         inner[index] = value;
     }
 

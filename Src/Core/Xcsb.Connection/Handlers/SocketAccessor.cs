@@ -51,9 +51,9 @@ internal sealed class SocketAccessor : ISocketAccessor
         if (buffer == default)
             return;
 
-        if (buffer.Item2.ResponseType != XResponseType.Error)
-            throw new Exception($"Unexpected Response Found {buffer.Item2.ResponseType}");
-        var error = new GenericError(buffer.Item1.AsSpan().ToStruct<XResponse>(), buffer.Item2.ErrorMessageAction!);
+        if (buffer.Item3.ResponseType != XResponseType.Error)
+            throw new Exception($"Unexpected Response Found {buffer.Item3.ResponseType}");
+        var error = new GenericError(buffer.Item1.AsSpan().ToStruct<XResponse>(), buffer.Item3.ErrorMessageAction!);
         if (shouldThrow)
             throw new XEventException(error, name);
     }

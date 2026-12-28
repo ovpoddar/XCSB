@@ -11,10 +11,9 @@ namespace Xcsb.Connection.Handlers;
 internal interface ISocketIn
 {
     ArrayPool<byte> BufferPool { get; }
-
     ConcurrentQueue<(byte[], MappingDetails)> BufferEvents { get; }
-
-    ReplyBufferDirectory<(byte[], MappingDetails)> ReplyBuffer { get; }
+    ReplyBufferDirectory<(byte[], int, MappingDetails)> ReplyBuffer { get; }
+    
     void ComputeResponse(byte[] buffer, MappingDetails responseType);
     ValueTask<byte[]> ComputeResponseAsync(byte[] buffer, CancellationToken token = default);
     byte[] ComposeEvent(byte[] buffer);
