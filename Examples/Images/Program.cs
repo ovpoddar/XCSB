@@ -15,9 +15,9 @@ var screen = connection.HandshakeSuccessResponseBody.Screens[0];
 using var extensations = connection.Extension.ListExtensions();
 Console.Write("available extensions: ");
 foreach (var extensation in extensations.Reply.Names)
-    Console.WriteLine($"    {extensation}");
+    Console.WriteLine($"    {Encoding.UTF8.GetString(extensation)}");
 
-using var extension = connection.Extension.QueryExtension(Encoding.UTF8.GetBytes(extensations.Reply.Names[5]));
+using var extension = connection.Extension.QueryExtension(extensations.Reply.Names[5]);
 Console.WriteLine(extension.Reply.FirstEvent);
 
 using var rootProprityes = xcsb.ListProperties(screen.Root);
@@ -25,7 +25,7 @@ Console.Write("root properties: ");
 foreach (var atom in rootProprityes.Reply.Atoms)
 {
     var atomName = xcsb.GetAtomName(atom);
-    Console.WriteLine(atomName.Reply.Name.ToString());
+    Console.WriteLine(Encoding.UTF8.GetString(atomName.Reply.Name));
 }
 
 xcsb.CreateWindowUnchecked(screen.RootDepth.DepthValue,

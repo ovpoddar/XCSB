@@ -1,6 +1,8 @@
 using System.Runtime.CompilerServices;
 using System.Text;
 
+namespace Xcsb.Models;
+
 public readonly ref struct StringView
 {
     private readonly ReadOnlySpan<byte> _data;
@@ -72,14 +74,16 @@ public readonly ref struct StringView
         }
     }
     
-    public static explicit operator string[] (StringView value)
+    public static explicit operator string[] (StringView value) =>
+        value.ToArray();
+
+    public string[] ToArray()
     {
-        var result = new string[value._count];
-        for (int i = 0; i < value._count; i++)
+        var result = new string[_count];
+        for (var i = 0; i < _count; i++)
         {
-            result[i] = Encoding.UTF8.GetString(value[i]);
+            result[i] = Encoding.UTF8.GetString(this[i]);
         }
         return result;
     }
-
 }

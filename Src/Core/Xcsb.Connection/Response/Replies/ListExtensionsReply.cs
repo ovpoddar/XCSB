@@ -4,45 +4,28 @@ using System.Text;
 using Xcsb.Connection.Helpers;
 using Xcsb.Connection.Response.Contract;
 using Xcsb.Connection.Response.Replies.Internals;
+using Xcsb.Models;
 
 namespace Xcsb.Connection.Response.Replies;
 
 public readonly struct ListExtensionsReply : IXReply<ListExtensionsReply, ListExtensionsResponse>
 {
-    public readonly byte Reply;
-    public readonly ushort Sequence;
-    public readonly string[] Names;
+    private readonly byte[] _data;
 
-    internal ListExtensionsReply(Span<byte> response)
+    private ListExtensionsReply(byte[] data)
     {
-        ref readonly var context = ref response.AsStruct<ListExtensionsResponse>();
-        Reply = context.ResponseHeader.Reply;
-        Sequence = context.ResponseHeader.Sequence;
-        if (context.ResponseHeader.GetValue() == 0)
-            Names = [];
-        else
-        {
-            Names = new string[context.ResponseHeader.GetValue()];
-            var cursor = Unsafe.SizeOf<ListExtensionsResponse>();
-            var i = 0;
-            while (cursor < response.Length)
-            {
-                var length = response[cursor++];
-                if (length == 0)
-                    break;
-
-                Names[i++] = cursor + length > response.Length
-                    ? Encoding.UTF8.GetString(response[cursor..])
-                    : Encoding.UTF8.GetString(response.Slice(cursor, length));
-                cursor += length;
-            }
-
-            Debug.Assert(i == context.ResponseHeader.GetValue());
-        }
+        if (data is null) throw new ArgumentNullException(nameof(data));
+        if (data.Length < 32)
+            throw new ArgumentException("Buffer too small for ListExtensionsReply.", nameof(data));
+        _data = data;
     }
-    
-    public ListExtensionsReply FromBytes(byte[] response)
-    {
-        return new ListExtensionsReply(response);
-    }
+
+    public byte ResponseType => _data[0];
+    public ushort Sequence => Unsafe.As<byte, ushort>(ref _data[2]);
+    public uint Length => Unsafe.As<byte, uint>(ref _data[4]);
+    public int ByteSize => checked(32 + (int)Length * 4);
+    private byte NamesLen => _data[1];
+    public StringView Names => new StringView(_data.AsSpan(32), this.NamesLen);
+
+    public ListExtensionsReply FromBytes(byte[] response) => new ListExtensionsReply(response);
 }

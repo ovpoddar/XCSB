@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using Xcsb.Connection.Helpers;
 using Xcsb.Connection.Response.Contract;
+using Xcsb.Models;
 using Xcsb.Response.Contract;
 using Xcsb.Response.Replies.Internals;
 
@@ -26,7 +27,7 @@ public readonly struct ListFontsReply : IXReply<ListFontsReply, ListFontsRespons
     public int ByteSize => checked(32 + (int)Length * 4);
     public bool Verify(in ushort sequence) => ResponseType == ResponseType.Reply && Sequence == sequence;
     private ushort NamesLen => Unsafe.As<byte, ushort>(ref _data[8]);
-    public StringView Fonts => new StringView(_data.AsSpan()[32..], this.NamesLen);
+    public StringView Fonts => new StringView(_data.AsSpan(32), this.NamesLen);
 
     public ListFontsReply FromBytes(byte[] response) => new ListFontsReply(response);
 }

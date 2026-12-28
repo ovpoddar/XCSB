@@ -65,7 +65,7 @@ for (var i = 0; i < colors.Length; i++)
 foreach (var atom in atoms)
 {
     using var details = x.GetAtomName(atom);
-    Console.WriteLine($"{atom}: {details.Reply.Name.ToString()}");
+    Console.WriteLine($"{atom}: {Encoding.UTF8.GetString(details.Reply.Name)}");
 }
 
 
