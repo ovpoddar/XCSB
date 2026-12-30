@@ -374,8 +374,8 @@ internal sealed partial class XInputProto : IXinputRequest
     }
 
     private ResponseProto GrabDeviceKeyBase(uint grabWindow, ModifierMask modifiers, byte modifierDevice,
-        byte grabbedDevice,
-        byte key, GrabMode thisDeviceMode, GrabMode otherDeviceMode, bool ownerEvents, ReadOnlySpan<uint> classes)
+        byte grabbedDevice, byte key, GrabMode thisDeviceMode, GrabMode otherDeviceMode, bool ownerEvents, 
+        ReadOnlySpan<uint> classes)
     {
         var request = new GrabDeviceKeyType(this._response.MajorOpcode, grabWindow, modifiers, grabbedDevice,
             modifierDevice, key, thisDeviceMode, otherDeviceMode, ownerEvents, (ushort)classes.Length);
@@ -389,8 +389,7 @@ internal sealed partial class XInputProto : IXinputRequest
     }
 
     private ResponseProto UngrabDeviceButtonBase(uint grabWindow, ModifierMask modifiers, byte modifierDevice,
-        byte button,
-        byte grabbedDevice)
+        byte button, byte grabbedDevice)
     {
         var request = new UngrabDeviceButtonType(this._response.MajorOpcode, grabWindow, modifiers, modifierDevice,
             button, grabbedDevice);
@@ -441,10 +440,16 @@ internal sealed partial class XInputProto : IXinputRequest
         return new ResponseProto(_extensionInternal.Transport.SocketOut.Sequence);
     }
 
-    private ResponseProto ChangeDeviceControlBase(DeviceControl controlId, byte deviceId)
+    private ResponseProto ChangeDeviceControlBase(DeviceControl controlId, byte deviceId, 
+        ReadOnlySpan<InputDeviceControl> controls)
     {
-        var request = new ChangeDeviceControlType(this._response.MajorOpcode, controlId, deviceId);
-        _extensionInternal.Transport.SocketOut.Send(ref request);
+        var request = new ChangeDeviceControlType(this._response.MajorOpcode, controlId, deviceId, controls.Length);
+        Span<byte> scratchBuffer = stackalloc byte[request.Length * 4];
+        scratchBuffer.WriteRequest(
+            ref request,
+            8,
+            MemoryMarshal.Cast<InputDeviceControl, byte>(controls));
+        _extensionInternal.Transport.SocketOut.SendRequest(scratchBuffer, SocketFlags.None);
         return new ResponseProto(_extensionInternal.Transport.SocketOut.Sequence);
     }
 

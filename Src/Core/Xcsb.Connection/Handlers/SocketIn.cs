@@ -28,12 +28,12 @@ internal class SocketIn : ISocketIn
         _configuration = configuration;
 
         BufferEvents = new ConcurrentQueue<(byte[], MappingDetails)>();
-        ReplyBuffer = new ReplyBufferDirectory<(byte[], MappingDetails)>();
+        ReplyBuffer = new ReplyBufferDirectory<(byte[], int, MappingDetails)>();
     }
 
     public ConcurrentQueue<(byte[], MappingDetails)> BufferEvents { get; }
 
-    public ReplyBufferDirectory<(byte[], MappingDetails)> ReplyBuffer { get; }
+    public ReplyBufferDirectory<(byte[], int, MappingDetails)> ReplyBuffer { get; }
 
     public ArrayPool<byte> BufferPool => _configuration.BufferPool;
 
@@ -66,7 +66,7 @@ internal class SocketIn : ISocketIn
             switch (responseType.ResponseType)
             {
                 case XResponseType.Error:
-                    ReplyBuffer.Add(content.Sequence, (buffer, responseType), false);
+                    ReplyBuffer.Add(content.Sequence, (buffer, 32, responseType), false);
                     break;
                 case XResponseType.Notify:
                     BufferEvents.Enqueue((buffer, responseType));
@@ -99,7 +99,7 @@ internal class SocketIn : ISocketIn
             {
                 case XResponseType.Error:
                     if (!ReplyBuffer.ContainKey(outProtoSequence))
-                        ReplyBuffer.Add(content.Sequence, (buffer, responseType), false);
+                        ReplyBuffer.Add(content.Sequence, (buffer, 32, responseType), false);
                     else
                     {
                         if (shouldThrowOnError)
@@ -162,7 +162,7 @@ internal class SocketIn : ISocketIn
                 return (result.Item1,
                     new MappingDetails(XResponseType.Error, UnknownResponse.Unknown(result.Item1[0])));
 
-            return result;
+            return (result.Item1, result.Item3);
         }
 
         var bufferSize = Unsafe.SizeOf<XResponse>();
@@ -197,7 +197,7 @@ internal class SocketIn : ISocketIn
             switch (responseType.ResponseType)
             {
                 case XResponseType.Error:
-                    ReplyBuffer.Add(content.Sequence, (buffer, responseType), false);
+                    ReplyBuffer.Add(content.Sequence, (buffer, 32, responseType), false);
                     break;
                 case XResponseType.Notify:
                     BufferEvents.Enqueue((buffer, responseType));
@@ -236,7 +236,7 @@ internal class SocketIn : ISocketIn
             switch (responseType.ResponseType)
             {
                 case XResponseType.Error:
-                    ReplyBuffer.Add(content.Sequence, (tempBuffer, responseType), false);
+                    ReplyBuffer.Add(content.Sequence, (tempBuffer, 32, responseType), false);
                     break;
                 case XResponseType.Notify:
                     return (responseType, tempBuffer);
@@ -299,71 +299,75 @@ internal class SocketIn : ISocketIn
         var replySize = (int)(content.Length * 4);
         if (replySize == 0)
         {
-            ReplyBuffer.Add(content.Sequence, (buffer, responseType), false);
+            ReplyBuffer.Add(content.Sequence, (buffer, 32, responseType), false);
             return;
         }
 
         var prior = ReplyBuffer.Get(content.Sequence);
-        var priorLen = prior.Item1?.Length ?? 0;
+        var priorLen = prior.Item2;
         var totalSize = 32 + replySize + priorLen;
-
         var combined = _configuration.BufferPool.Rent(totalSize);
+        var first = true;
 
-        if (prior.Item1 is { } priorData)
+        if (prior.Item2 != 0)
         {
-            priorData.AsSpan().CopyTo(combined.AsSpan(0, priorLen));
-            _configuration.BufferPool.Return(prior.Item1);
+            first = false;
+            prior.Item1.AsSpan(0, priorLen).CopyTo(combined.AsSpan(0, priorLen));
+            _configuration.BufferPool.Return(prior.Item1!);
         }
+
         buffer.AsSpan().CopyTo(combined.AsSpan(priorLen, buffer.Length));
         _configuration.BufferPool.Return(buffer);
+
         _ = Received(combined.AsSpan((priorLen + 32)..(priorLen + 32 + replySize)));
-        ReplyBuffer.Add(content.Sequence, (combined, responseType), true);
+        ReplyBuffer.Add(content.Sequence, (combined, totalSize, responseType), first);
     }
 
-    public async ValueTask ComputeResponseAsync(byte[] buffer, MappingDetails responseType, CancellationToken token = default)
+    public async ValueTask ComputeResponseAsync(byte[] buffer, MappingDetails responseType,
+        CancellationToken token = default)
     {
         ref readonly var content = ref buffer.AsStruct<XResponse>();
-        var key = content.Sequence;
         var replySize = (int)(content.Length * 4);
         if (replySize == 0)
         {
-            ReplyBuffer.Add(key, (buffer, responseType), false);
+            ReplyBuffer.Add(content.Sequence, (buffer, 32, responseType), false);
             return;
         }
 
-        var prior = ReplyBuffer.Get(key);
-        var priorLen = prior.Item1?.Length ?? 0;
+        var prior = ReplyBuffer.Get(content.Sequence);
+        var priorLen = prior.Item2;
         var totalSize = 32 + replySize + priorLen;
-
         var combined = _configuration.BufferPool.Rent(totalSize);
+        var first = true;
 
-        if (prior.Item1 is { } priorData)
+        if (prior.Item2 != 0)
         {
-            priorData.CopyTo(combined, 0);
+            first = false;
+            prior.Item1.AsSpan(0, priorLen).CopyTo(combined.AsSpan(0, priorLen));
             _configuration.BufferPool.Return(prior.Item1);
         }
-        buffer.CopyTo(combined, priorLen);
+
+        buffer.AsSpan().CopyTo(combined.AsSpan(priorLen, buffer.Length));
         _configuration.BufferPool.Return(buffer);
+
         var totalRead = await ReceivedAsync(combined.AsMemory(32, replySize), token).ConfigureAwait(false);
         Debug.Assert(totalRead == totalSize - 32);
-        ReplyBuffer.Add(key, (combined, responseType), true);
+        ReplyBuffer.Add(content.Sequence, (combined, totalSize, responseType), first);
     }
 
 
     public async ValueTask<byte[]> ComputeResponseAsync(byte[] buffer, CancellationToken token = default)
     {
         ref readonly var content = ref buffer.AsStruct<XResponse>();
-        var key = content.Sequence;
         var replySize = (int)(content.Length * 4);
         if (replySize == 0)
         {
             return buffer;
         }
 
-        var prior = ReplyBuffer.Get(key);
-        var priorLen = prior.Item1?.Length ?? 0;
+        var prior = ReplyBuffer.Get(content.Sequence);
+        var priorLen = prior.Item2;
         var totalSize = 32 + replySize + priorLen;
-
         var combined = _configuration.BufferPool.Rent(totalSize);
 
         if (prior.Item1 is { } priorData)
@@ -371,8 +375,10 @@ internal class SocketIn : ISocketIn
             priorData.CopyTo(combined, 0);
             _configuration.BufferPool.Return(prior.Item1);
         }
+
         buffer.CopyTo(combined, priorLen);
         _configuration.BufferPool.Return(buffer);
+        
         var totalRead = await ReceivedAsync(combined.AsMemory(32, replySize), token).ConfigureAwait(false);
         Debug.Assert(totalRead == totalSize - 32);
         return combined;
@@ -393,15 +399,16 @@ internal class SocketIn : ISocketIn
                 continue;
             }
 
-            var result1 = ReplyBuffer.Get(sequence);
-            if (result1 == default)
+            var result = ReplyBuffer.Get(sequence);
+            if (result == default)
                 throw new Exception("Should not happen.");
 
-            ref readonly var temp = ref result1.Item1.AsStruct<InternalType>();
+            ref readonly var temp = ref result.Item1.AsStruct<InternalType>();
             var tempSeq = (ushort)sequence;
-            if (!temp.Verify(in tempSeq) && result1.Item2.ResponseType != XResponseType.Error)
-                return (result1.Item1, new MappingDetails(XResponseType.Error, UnknownResponse.Unknown(result1.Item1[0])));
-            return result1;
+            if (!temp.Verify(in tempSeq) && result.Item3.ResponseType != XResponseType.Error)
+                return (result.Item1,
+                    new MappingDetails(XResponseType.Error, UnknownResponse.Unknown(result.Item1[0])));
+            return (result.Item1, result.Item3);
         }
     }
 
@@ -414,7 +421,7 @@ internal class SocketIn : ISocketIn
         var buffer = ReplyBuffer.Get(response.Id);
         return response.HasReturn
             ? throw new InvalidOperationException()
-            : new GenericError(buffer.Item1.AsSpan().ToStruct<XResponse>(), buffer.Item2.ErrorMessageAction!);
+            : new GenericError(buffer.Item1.AsSpan().ToStruct<XResponse>(), buffer.Item3.ErrorMessageAction!);
     }
 
     private MappingDetails GetResponseType(ref readonly XResponse reply)
